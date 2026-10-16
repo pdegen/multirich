@@ -9,6 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
     git \
     curl \
+    libzmq3-dev \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
@@ -30,7 +31,7 @@ RUN python --version \
     && uv --version \
     && snakemake --version
 
-# Install required Bioconductor packages
+# Install required R packages
 RUN R -q -e 'BiocManager::install(c( \
     "DESeq2", \
     "edgeR", \
@@ -39,12 +40,15 @@ RUN R -q -e 'BiocManager::install(c( \
     "org.Mm.eg.db", \
     "clusterProfiler", \
     "recount3" \
-    ), ask = FALSE, update = FALSE)'
+    ), ask = FALSE, update = FALSE)' && \
+    R -e "install.packages('pak')" && \
+    R -e "pak::pak('IRkernel')" && \
+    R -e "IRkernel::installspec(user = FALSE)"
 
 # Verify R packages are available
 RUN R -q -e 'stopifnot(all(vapply( \
     c("DESeq2", "AnnotationDbi", "org.Hs.eg.db", \
-    "org.Mm.eg.db", "clusterProfiler", "recount3"), \
+    "org.Mm.eg.db", "clusterProfiler", "recount3", "IRkernel"), \
     requireNamespace, logical(1), quietly = TRUE)))' \
     && R --version
 
