@@ -40,6 +40,7 @@ RUN R -q -e 'BiocManager::install(c( \
     "org.Mm.eg.db", \
     "clusterProfiler", \
     "recount3" \
+    "apeglm" \
     ), ask = FALSE, update = FALSE)' && \
     R -e "install.packages('pak')" && \
     R -e "pak::pak('IRkernel')" && \
