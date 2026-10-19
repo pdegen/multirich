@@ -3,7 +3,27 @@ import pandas as pd
 import mygene
 from pathlib import Path
 
-def load_gmt(file_path: str) -> dict[str, list[str]]:
+def gmt2net(gmt_file) -> pd.DataFrame:
+    """Reads a GMT-like file into a long df exploded by gene"""
+    libdf = gmt2df(gmt_file)
+    libnet = libdf[["ID", "Genes"]].rename({"ID": "source", "Genes": "target"}, axis=1)
+    return libnet.explode("target")
+
+def gmt2df(gmt_file) -> pd.DataFrame:
+    """Reads a GMT-like file into a df"""
+    gene_sets = []
+    with open(gmt_file) as file:
+        for line in file:
+            parts = line.strip().split("\t")
+            if len(parts) >= 4:
+                id = parts[0]
+                category = parts[1]
+                description = parts[2]
+                genes = parts[3:]
+                gene_sets.append({"ID": id, "Description": description, "Category": category, "Genes": genes})
+    return pd.DataFrame(gene_sets)
+
+def gmt2dict(file_path: str) -> dict[str, list[str]]:
     """Loads a GMT-like file into a dict: pathway -> list of genes"""
     pathways = {}
     with open(file_path, "r") as f:
