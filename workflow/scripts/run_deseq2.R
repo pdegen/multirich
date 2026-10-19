@@ -1,8 +1,9 @@
 #!/usr/bin/env Rscript
 
-run_deseq2 <- function(file, control_tag, treat_tag, save_dir, filename, do_plot) {
-  dir.create(save_dir, recursive = TRUE, showWarnings = FALSE)
-  savepath <- file.path(save_dir, paste0(filename, ".csv"))
+run_deseq2 <- function(file, control_tag, treat_tag, outfile, do_plot) {
+  savedir <- dirname(outfile)
+  rawname <- sub("\\.[^.]+$", "", basename(outfile))
+  dir.create(savedir, recursive = TRUE, showWarnings = FALSE)
 
   if (control_tag == treat_tag) {
     stop("Control and treatment tags must be different.")
@@ -20,8 +21,8 @@ run_deseq2 <- function(file, control_tag, treat_tag, save_dir, filename, do_plot
 
   # Identify control and treatment samples using column-name tags
   sample_names <- colnames(counts)
-  control_cols <- grep(control_tag, sample_names, fixed = TRUE)
-  treat_cols   <- grep(treat_tag, sample_names, fixed = TRUE)
+  control_cols <- grep(control_tag, sample_names, fixed = TRUE, value = TRUE)
+  treat_cols   <- grep(treat_tag, sample_names, fixed = TRUE, value = TRUE)
 
   if (length(control_cols) == 0 || length(treat_cols) == 0) {
     stop("No samples found for control or treatment tag.")
@@ -62,9 +63,24 @@ run_deseq2 <- function(file, control_tag, treat_tag, save_dir, filename, do_plot
   res <- res[order(res$padj, na.last = TRUE), ]
   res$stat <- stat
 
+  add_s2n <- TRUE
+  if (add_s2n) {
+    norm_counts <- counts(dds, normalized = TRUE)
+    stopifnot(all(treat_cols %in% colnames(norm_counts)))
+    stopifnot(all(control_cols %in% colnames(norm_counts)))
+    s2n <- (rowMeans(norm_counts[, treat_cols, drop = FALSE]) -
+            rowMeans(norm_counts[, control_cols, drop = FALSE])) /
+          (matrixStats::rowSds(norm_counts[, treat_cols, drop = FALSE]) +
+            matrixStats::rowSds(norm_counts[, control_cols, drop = FALSE]))
+
+    res$s2n <- s2n[match(rownames(res), rownames(norm_counts))]
+    res$s2n[!is.finite(res$s2n)] <- NA_real_
+    stopifnot(cor(res$s2n, res$log2FoldChange, use = "complete.obs") > 0)
+  }
+
   write.csv(
     as.data.frame(res),
-    file = savepath
+    file = outfile
   )
 
   # Final dispersion estimates
@@ -83,19 +99,19 @@ run_deseq2 <- function(file, control_tag, treat_tag, save_dir, filename, do_plot
     dispersion_fitted = alpha_fitted
   )
 
-  dispersion_path <- file.path(save_dir, paste0(filename, "_dispersions.csv"))
+  dispersion_path <- file.path(savedir, paste0(rawname, "_dispersions.csv"))
   write.csv(
     dispersion_table,
     dispersion_path,
     row.names = FALSE
   )
 
-  if (do_plot) {
-    plot_path <- file.path(save_dir, paste0(filename, "_dispersions.png"))
-    png(file=plot_path)
-    plotDispEsts(dds)
-    dev.off()
-  }
+    if (do_plot) {
+      plot_path <- file.path(savedir, paste0(rawname, "_dispersions.png"))
+      png(file=plot_path)
+      plotDispEsts(dds)
+      dev.off()
+    }
   }
 
 
@@ -103,19 +119,18 @@ if (!interactive()) {
 
   suppressPackageStartupMessages(library(DESeq2))
 
-  # Usage: Rscript deseq2_analysis.R counts.csv WT KO [save_dir] [filename]
+  # Usage: Rscript deseq2_analysis.R counts.csv WT KO [outfile]
   args <- commandArgs(trailingOnly = TRUE)
 
   if (length(args) < 3 || length(args) > 5) {
-    stop("Usage: Rscript deseq2_analysis.R <count_file> <control_tag> <treat_tag> [save_dir] [filename] [plot]")
+    stop("Usage: Rscript deseq2_analysis.R <count_file> <control_tag> <treat_tag> [outfile] [plot]")
   }
 
   file        <- args[1]
   control_tag <- args[2]
   treat_tag   <- args[3]
-  save_dir    <- if (length(args) >= 4 && nzchar(args[4])) args[4] else "."
-  filename    <- if (length(args) >= 5 && nzchar(args[5])) args[5] else "DESeq2_results"
-  do_plot    <- if (length(args) >= 6 && nzchar(args[6])) args[6] == "plot" else FALSE
+  outfile    <- if (length(args) >= 4 && nzchar(args[4])) args[4] else "./DESeq2_results.csv"
+  do_plot    <- if (length(args) >= 5 && nzchar(args[5])) args[5] == "plot" else FALSE
 
-  run_deseq2(file, control_tag, treat_tag, save_dir, filename, do_plot)
+  run_deseq2(file, control_tag, treat_tag, outfile, do_plot)
 }
