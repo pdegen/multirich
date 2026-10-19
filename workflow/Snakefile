@@ -9,8 +9,8 @@ import re
 # --------------------------------------------------
 
 METRICS = config["metrics"]
-LIBRARIES = config["libraries"]  # dict: libname -> path to gmt file
-LIB_NAMES = list(LIBRARIES.keys())
+LIBRARIES = config["libraries"]  # dict: libname -> path to gmt/tsv file
+LIBNAMES = list(LIBRARIES.keys())
 
 for libname, lib in LIBRARIES.items():
     if not os.path.isfile(lib):
@@ -50,9 +50,23 @@ DECOUPLER_OUTPUT = os.path.join(
 enrichment_outputs = (
     os.path.join(SAVEPATH, f"syn.{{tool}}.{{metric}}.{{libname}}.{PROJECT_NAME}.csv")
 )
+combined_configurations_output = (
+    os.path.join(SAVEPATH, f"combined/syn.combined.{{libname}}.{PROJECT_NAME}.csv")
+)
+depth_output = (
+    os.path.join(SAVEPATH, f"combined/syn.depth.{{libname}}.{PROJECT_NAME}.csv")
+)
+summary_dict_output = (
+    os.path.join(SAVEPATH, f"combined/syn.summary_dict.{PROJECT_NAME}.txt")
+)
+
 all_intermediate_outputs = expand(
-    enrichment_outputs, metric=METRICS, libname=LIB_NAMES, tool=TOOLS
-) 
+    enrichment_outputs, metric=METRICS, libname=LIBNAMES, tool=TOOLS
+)
+final_configurations_outputs = expand(
+    combined_configurations_output, libname=LIBNAMES
+)
+final_depth_outputs = expand(depth_output, libname=LIBNAMES)
 
 # --------------------------------------------------
 # Final targets
@@ -60,9 +74,10 @@ all_intermediate_outputs = expand(
 
 rule all:
     input:
-        GENE_CONVERTER,
-        DESEQ2_OUTFILE,
-        all_intermediate_outputs
+        final_configurations_outputs,
+        # summary_dict_output,
+        # all_intermediate_outputs,
+        # final_depth_outputs,
 
 # --------------------------------------------------
 # Preprocessing
@@ -106,6 +121,7 @@ rule run_deseq2:
             -c {input.conv:q} \
             -k {params.keytype:q}
         """
+
 # --------------------------------------------------
 # Enrichment methods
 # --------------------------------------------------
@@ -121,7 +137,8 @@ rule run_decoupler:
     wildcard_constraints:
         dc_method="|".join(map(re.escape, DC_TOOLS)),
         metric="|".join(map(re.escape, METRICS)),
-        libname="|".join(map(re.escape, LIB_NAMES)),
+        libname="|".join(map(re.escape, LIBNAMES)),
+    
     shell:
         r"""
         echo "Running decoupler: {wildcards}"
@@ -141,10 +158,10 @@ rule run_decoupler:
 #         infile=DESEQ2_OUTFILE,
 #         gene_converter=GENE_CONVERTER,
 #     output:
-#         f"{SAVEPATH}/syn.string.{{metric}}.GO.{PROJECT_NAME}.csv" if ( "string" in TOOLS and "GO" in LIB_NAMES.keys() ) else [],
-#         f"{SAVEPATH}/syn.string.{{metric}}.KEGG.{PROJECT_NAME}.csv" if ( "string" in TOOLS and "KEGG" in LIB_NAMES.keys() ) else [],
+#         f"{SAVEPATH}/syn.string.{{metric}}.GO.{PROJECT_NAME}.csv" if ( "string" in TOOLS and "GO" libname=LIBNAMES ) else [],
+#         f"{SAVEPATH}/syn.string.{{metric}}.KEGG.{PROJECT_NAME}.csv" if ( "string" in TOOLS and "KEGG" libname=LIBNAMES ) else [],
 #     params:
-#         outfile_no_lib = lambda wildcards: f"results/{PROJECT_NAME}/syn.string.{wildcards.metric}._PLACEHOLDER_.{PROJECT_NAME}.csv",
+#         outfile_no_lib = lambda wildcards: os.path.join(SAVEPATH, f"syn.string.{wildcards.metric}._PLACEHOLDER_.{PROJECT_NAME}.csv",
 #         string_api_key = config["string_api_key"],
 #         keytpye = KEYTYPE,
 #         organism = ORGANISM,
@@ -169,13 +186,15 @@ rule run_decoupler:
 # Merge enrichment results
 # --------------------------------------------------
 
-# rule merge_results:
-#     input:
-#         expand(
-#             f"{SAVEPATH}/enrichment/{{method}}/results.tsv",
-#             method=METHODS
-#         )
-#     output:
-#         merged=f"{SAVEPATH}/merged/enrichment_results.tsv"
-#     script:
-#         "scripts/merge_results.py"
+rule combine_results_from_different_configurations:
+    input:
+        all_intermediate_outputs,
+        gene_converter = GENE_CONVERTER,
+    output:
+        final_configurations_outputs,
+    params:
+        savepath=SAVEPATH
+    shell:
+        """
+        python scripts/combine_results.py {params.savepath} {final_configurations_outputs}
+        """

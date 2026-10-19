@@ -1,13 +1,23 @@
 import os
-import pandas as pd
+import yaml
 import mygene
+import pandas as pd
 from pathlib import Path
+from typing import Dict, Any
+
+
+def load_config(file_path: str) -> Dict[str, Any]:
+    with open(file_path, "r") as file:
+        config = yaml.safe_load(file)
+    return config
+
 
 def gmt2net(gmt_file) -> pd.DataFrame:
     """Reads a GMT-like file into a long df exploded by gene"""
     libdf = gmt2df(gmt_file)
     libnet = libdf[["ID", "Genes"]].rename({"ID": "source", "Genes": "target"}, axis=1)
     return libnet.explode("target")
+
 
 def gmt2df(gmt_file) -> pd.DataFrame:
     """Reads a GMT-like file into a df"""
@@ -23,6 +33,7 @@ def gmt2df(gmt_file) -> pd.DataFrame:
                 gene_sets.append({"ID": id, "Description": description, "Category": category, "Genes": genes})
     return pd.DataFrame(gene_sets)
 
+
 def gmt2dict(file_path: str) -> dict[str, list[str]]:
     """Loads a GMT-like file into a dict: pathway -> list of genes"""
     pathways = {}
@@ -35,7 +46,8 @@ def gmt2dict(file_path: str) -> dict[str, list[str]]:
                 pathways[pathway_name] = genes
     return pathways
 
-def get_net_from_dict(library_dict: dict[str, list[str]]) -> pd.DataFrame:
+
+def dict2net(library_dict: dict[str, list[str]]) -> pd.DataFrame:
     """Convert gene set dictionary to dataframe"""
     return (
         pd.DataFrame.from_dict(library_dict, orient="index")
@@ -44,6 +56,7 @@ def get_net_from_dict(library_dict: dict[str, list[str]]) -> pd.DataFrame:
         .reset_index()
         .rename(columns={"index": "source", 0: "target"})
     )
+
 
 def ensp_to_gene_symbol(ensp_ids, species):
     mg = mygene.MyGeneInfo()
@@ -57,7 +70,7 @@ def ensp_to_gene_symbol(ensp_ids, species):
     return symbols
 
 
-def create_gmt(df, output_file):
+def create_gmt_ensembleprot(df, output_file):
     # Group by term and description (or category), and collect the ensemblprot IDs into lists
     grouped = df.groupby(["term", "category", "description"])["#string_protein_id"].apply(list).reset_index()
 
@@ -106,4 +119,4 @@ def create_string_gmt(infile, outfile, orgid, species=""):
 
     tab["category"] = tab["category"].replace(cat_dict)
 
-    create_gmt(tab, outfile)
+    create_gmt_ensembleprot(tab, outfile)

@@ -47,6 +47,7 @@ def main() -> None:
     mat = mat.loc[~mat.index.duplicated()].T
     libnet = gmt2net(gmtfile)
     res = get_decoupler_results(mat, libnet, method)
+    res.index.name = "ID"
     res.to_csv(outfile)
 
 
