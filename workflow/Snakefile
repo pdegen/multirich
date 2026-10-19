@@ -1,0 +1,100 @@
+
+configfile: "../config/config.yaml"
+
+import os
+
+COUNTS = config["counts"]
+KEYTYPE = config["keytype"]
+PROJECT_NAME = config["project_name"]
+SAVEPATH = os.path.join("../results", PROJECT_NAME)
+GENE_CONVERTER = os.path.join(SAVEPATH, "conv.csv")
+
+# Register enrichment methods
+ENRICHMENT_METHODS = {
+    "gsea": "scripts/run_gsea.py",
+    "stringdb": "scripts/run_stringdb.py",
+    # "ora": "scripts/run_ora.py",
+}
+
+METHODS = list(ENRICHMENT_METHODS.keys())
+
+# --------------------------------------------------
+# Final targets
+# --------------------------------------------------
+
+# rule all:
+#     input:
+#         f"{SAVEPATH}/merged/enrichment_results.tsv"
+
+
+# --------------------------------------------------
+# Preprocessing
+# --------------------------------------------------
+
+# Rule for creating gene name converter table
+rule run_geneconverter:
+    input:
+        counts = COUNTS,
+    output:
+        gene_converter = GENE_CONVERTER,
+    params:
+        keytype = KEYTYPE,
+        organismKEGG = config["organismKEGG"]
+    shell:
+        """
+        Rscript scripts/run_geneconverter.R \
+            {input.counts:q} \
+            {params.keytype:q} \
+            {params.organismKEGG:q} \
+            {output.gene_converter:q}
+        """
+
+rule run_deseq2:
+    input:
+        counts = COUNTS,
+        conv = GENE_CONVERTER
+    output:
+        outfile = os.path.join(SAVEPATH, "deseq2.csv")
+    params:
+        control_tag = config["control_tag"],
+        treat_tag = config["treat_tag"],
+        keytype = KEYTYPE
+    shell:
+        """
+        Rscript scripts/run_deseq2.R \
+            {input.counts:q} \
+            {params.control_tag:q} \
+            {params.treat_tag:q} \
+            {output.outfile:q} \
+            -c {input.conv:q} \
+            -k {params.keytype:q}
+        """
+# --------------------------------------------------
+# Enrichment methods
+# --------------------------------------------------
+
+rule run_enrichment:
+    input:
+        de_results=f"{SAVEPATH}/deseq2/differential_expression.tsv"
+    output:
+        results=f"{SAVEPATH}/enrichment/{{method}}/results.tsv"
+    wildcard_constraints:
+        method="|".join(METHODS)
+    script:
+        "scripts/run_enrichment.py"
+
+
+# --------------------------------------------------
+# Merge enrichment results
+# --------------------------------------------------
+
+rule merge_results:
+    input:
+        expand(
+            f"{SAVEPATH}/enrichment/{{method}}/results.tsv",
+            method=METHODS
+        )
+    output:
+        merged=f"{SAVEPATH}/merged/enrichment_results.tsv"
+    script:
+        "scripts/merge_results.py"

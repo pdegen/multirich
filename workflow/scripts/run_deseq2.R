@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 
-run_deseq2 <- function(file, control_tag, treat_tag, outfile, do_plot) {
+run_deseq2 <- function(file, control_tag, treat_tag, outfile, do_plot, conv_table, keytype) {
   savedir <- dirname(outfile)
   rawname <- sub("\\.[^.]+$", "", basename(outfile))
   dir.create(savedir, recursive = TRUE, showWarnings = FALSE)
@@ -11,6 +11,11 @@ run_deseq2 <- function(file, control_tag, treat_tag, outfile, do_plot) {
 
   # Read gene count table; first column contains gene IDs
   counts_df <- read.csv(file, row.names = 1, check.names = FALSE)
+  if (anyDuplicated(rownames(counts_df))) {
+    dup_rows <- duplicated(rownames(counts_df))
+    message("Removing ", sum(dup_rows), " duplicate row(s) from counts.")
+    counts_df <- counts_df[!dup_rows, , drop = FALSE]
+  }
   counts <- as.matrix(counts_df)
   storage.mode(counts) <- "numeric"
 
@@ -78,6 +83,20 @@ run_deseq2 <- function(file, control_tag, treat_tag, outfile, do_plot) {
     stopifnot(cor(res$s2n, res$log2FoldChange, use = "complete.obs") > 0)
   }
 
+  if (!is.null(conv_table) & file.exists(conv_table)) {
+    print("Adding more gene identifiers")
+    stopifnot(!is.null(keytype))
+    conv <- read.csv(conv_table)
+    res <- res |>
+      as.data.frame() |>
+      tibble::rownames_to_column(keytype) |>
+      dplyr::left_join(
+        conv |> dplyr::distinct(.data[[keytype]], .keep_all = TRUE),
+        by = keytype
+      ) |>
+      dplyr::mutate(SYMBOL = dplyr::coalesce(SYMBOL, .data[[keytype]]))
+  }
+
   write.csv(
     as.data.frame(res),
     file = outfile
@@ -118,19 +137,42 @@ run_deseq2 <- function(file, control_tag, treat_tag, outfile, do_plot) {
 if (!interactive()) {
 
   suppressPackageStartupMessages(library(DESeq2))
+  suppressPackageStartupMessages(library(optparse))
+  suppressPackageStartupMessages(library(dplyr))
+  suppressPackageStartupMessages(library(tibble))
 
-  # Usage: Rscript deseq2_analysis.R counts.csv WT KO [outfile]
-  args <- commandArgs(trailingOnly = TRUE)
+  # Usage: Rscript deseq2_analysis.R counts.csv WT KO results.csv
 
-  if (length(args) < 3 || length(args) > 5) {
-    stop("Usage: Rscript deseq2_analysis.R <count_file> <control_tag> <treat_tag> [outfile] [plot]")
+  option_list <- list(
+    make_option(c("-c", "--conv"),
+                type = "character",
+                default = NULL,
+                help = "Optional gene converter csv file. Must specify keytype if not NULL. [default: %default]"),
+    make_option(c("-p", "--plot"),
+                action = "store_true",
+                default = FALSE,
+                help = "Generate diagnostic plots. [default: %default]"),
+    make_option(c("-k", "--keytype"),
+                type = "character",
+                default = "ENSEMBL",
+                help = "Specify input keytype. [default: %default]")
+    )
+
+  opt <- parse_args(OptionParser(option_list = option_list),
+                    positional_arguments = TRUE)
+
+  args <- opt$args
+
+  if (length(args) < 4 || length(args) > 7) {
+    stop("Usage: Rscript deseq2_analysis.R <count_file> <control_tag> <treat_tag> <outfile> [--plot] [-c conv.csv] [-k keytype]")
   }
 
   file        <- args[1]
   control_tag <- args[2]
   treat_tag   <- args[3]
-  outfile    <- if (length(args) >= 4 && nzchar(args[4])) args[4] else "./DESeq2_results.csv"
-  do_plot    <- if (length(args) >= 5 && nzchar(args[5])) args[5] == "plot" else FALSE
-
-  run_deseq2(file, control_tag, treat_tag, outfile, do_plot)
+  outfile     <- args[4]
+  do_plot     <- opt$options$plot
+  conv_table  <- opt$options$conv
+  keytype     <- opt$options$keytype
+  run_deseq2(file, control_tag, treat_tag, outfile, do_plot, conv_table, keytype)
 }

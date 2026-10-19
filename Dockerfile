@@ -43,7 +43,7 @@ RUN R -q -e 'BiocManager::install(c( \
     "apeglm" \
     ), ask = FALSE, update = FALSE)' && \
     R -e "install.packages('pak')" && \
-    R -e "pak::pak('IRkernel')" && \
+    R -e "pak::pak('IRkernel', 'optparse')" && \
     R -e "IRkernel::installspec(user = FALSE)"
 
 # Verify R packages are available
