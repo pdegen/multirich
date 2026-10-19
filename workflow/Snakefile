@@ -2,30 +2,67 @@
 configfile: "../config/config.yaml"
 
 import os
+import re
 
+# --------------------------------------------------
+# Settings
+# --------------------------------------------------
+
+METRICS = config["metrics"]
+LIBRARIES = config["libraries"]  # dict: libname -> path to gmt file
+LIB_NAMES = list(LIBRARIES.keys())
+
+for libname, lib in LIBRARIES.items():
+    if not os.path.isfile(lib):
+        newlib = os.path.join("../resources/Ontologies", lib)
+        if not os.path.isfile(newlib):
+            raise Exception(f"Lib not found: {newlib}")
+        else:
+            LIBRARIES[libname] = newlib
+
+TOOLS = config["tools"]
+
+# e.g. ["dc_gsea", "dc_ulm"] -> ["gsea", "ulm"]
+DC_TOOLS = [
+    tool.removeprefix("dc_")
+    for tool in TOOLS
+    if tool.startswith("dc_")
+]
+ORGANISM = config["organismKEGG"]
 COUNTS = config["counts"]
 KEYTYPE = config["keytype"]
 PROJECT_NAME = config["project_name"]
 SAVEPATH = os.path.join("../results", PROJECT_NAME)
+FDR = config["FDR"]
+
+# --------------------------------------------------
+# Targets
+# --------------------------------------------------
+
 GENE_CONVERTER = os.path.join(SAVEPATH, "conv.csv")
+DESEQ2_OUTFILE = os.path.join(SAVEPATH, "deseq2.csv")
 
-# Register enrichment methods
-ENRICHMENT_METHODS = {
-    "gsea": "scripts/run_gsea.py",
-    "stringdb": "scripts/run_stringdb.py",
-    # "ora": "scripts/run_ora.py",
-}
+DECOUPLER_OUTPUT = os.path.join(
+    SAVEPATH,
+    f"syn.dc_{{dc_method}}.{{metric}}.{{libname}}.{PROJECT_NAME}.csv",
+)
 
-METHODS = list(ENRICHMENT_METHODS.keys())
+enrichment_outputs = (
+    os.path.join(SAVEPATH, f"syn.{{tool}}.{{metric}}.{{libname}}.{PROJECT_NAME}.csv")
+)
+all_intermediate_outputs = expand(
+    enrichment_outputs, metric=METRICS, libname=LIB_NAMES, tool=TOOLS
+) 
 
 # --------------------------------------------------
 # Final targets
 # --------------------------------------------------
 
-# rule all:
-#     input:
-#         f"{SAVEPATH}/merged/enrichment_results.tsv"
-
+rule all:
+    input:
+        GENE_CONVERTER,
+        DESEQ2_OUTFILE,
+        all_intermediate_outputs
 
 # --------------------------------------------------
 # Preprocessing
@@ -54,7 +91,7 @@ rule run_deseq2:
         counts = COUNTS,
         conv = GENE_CONVERTER
     output:
-        outfile = os.path.join(SAVEPATH, "deseq2.csv")
+        outfile = DESEQ2_OUTFILE
     params:
         control_tag = config["control_tag"],
         treat_tag = config["treat_tag"],
@@ -73,28 +110,72 @@ rule run_deseq2:
 # Enrichment methods
 # --------------------------------------------------
 
-rule run_enrichment:
+rule run_decoupler:
     input:
-        de_results=f"{SAVEPATH}/deseq2/differential_expression.tsv"
+        infile=DESEQ2_OUTFILE,
     output:
-        results=f"{SAVEPATH}/enrichment/{{method}}/results.tsv"
+        outfile=DECOUPLER_OUTPUT,
+    params:
+        method=lambda wc: wc.dc_method,
+        library=lambda wc: LIBRARIES[wc.libname],
     wildcard_constraints:
-        method="|".join(METHODS)
-    script:
-        "scripts/run_enrichment.py"
+        dc_method="|".join(map(re.escape, DC_TOOLS)),
+        metric="|".join(map(re.escape, METRICS)),
+        libname="|".join(map(re.escape, LIB_NAMES)),
+    shell:
+        r"""
+        echo "Running decoupler: {wildcards}"
+
+        python scripts/run_decoupler.py \
+            "{input.infile}" \
+            "{params.method}" \
+            "{wildcards.metric}" \
+            "{params.library}" \
+            "{output.outfile}"
+        """
+
+# String runs with a fixed set of libraries
+# Retruns one df with all libraries; we will split manually into GO, KEGG
+# rule run_string:
+#     input:
+#         infile=DESEQ2_OUTFILE,
+#         gene_converter=GENE_CONVERTER,
+#     output:
+#         f"{SAVEPATH}/syn.string.{{metric}}.GO.{PROJECT_NAME}.csv" if ( "string" in TOOLS and "GO" in LIB_NAMES.keys() ) else [],
+#         f"{SAVEPATH}/syn.string.{{metric}}.KEGG.{PROJECT_NAME}.csv" if ( "string" in TOOLS and "KEGG" in LIB_NAMES.keys() ) else [],
+#     params:
+#         outfile_no_lib = lambda wildcards: f"results/{PROJECT_NAME}/syn.string.{wildcards.metric}._PLACEHOLDER_.{PROJECT_NAME}.csv",
+#         string_api_key = config["string_api_key"],
+#         keytpye = KEYTYPE,
+#         organism = ORGANISM,
+#         fdr = FDR
+#     shell:
+#         """
+#         python scripts/run_string.py \
+#             {input.infile} \
+#             {params.string_api_key} \
+#             {params.keytype} \
+#             {params.organism} \
+#             {input.gene_converter} \
+#             {wildcards.metric} \
+#             {params.outfile_no_lib} \
+#             {params.fdr}
+#         """
+
+
 
 
 # --------------------------------------------------
 # Merge enrichment results
 # --------------------------------------------------
 
-rule merge_results:
-    input:
-        expand(
-            f"{SAVEPATH}/enrichment/{{method}}/results.tsv",
-            method=METHODS
-        )
-    output:
-        merged=f"{SAVEPATH}/merged/enrichment_results.tsv"
-    script:
-        "scripts/merge_results.py"
+# rule merge_results:
+#     input:
+#         expand(
+#             f"{SAVEPATH}/enrichment/{{method}}/results.tsv",
+#             method=METHODS
+#         )
+#     output:
+#         merged=f"{SAVEPATH}/merged/enrichment_results.tsv"
+#     script:
+#         "scripts/merge_results.py"

@@ -15,8 +15,6 @@ def get_decoupler_results(data, libnet, method, **kwargs) -> pd.DataFrame:
     print(f"Droppping {libnet.duplicated(subset=['source', 'target']).sum()} / {len(libnet)} duplicate targets")
     libnet = libnet.drop_duplicates(subset=['source', 'target'])
 
-    print(data.head())
-
     if isinstance(method, str):
         try:
             method = getattr(dc.mt, method)
