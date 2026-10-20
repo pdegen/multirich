@@ -34,6 +34,7 @@ KEYTYPE = config["keytype"]
 PROJECT_NAME = config["project_name"]
 SAVEPATH = os.path.join("../results", PROJECT_NAME)
 FDR = config["FDR"]
+FIG_FORMATS = config["fig_formats"]
 
 # --------------------------------------------------
 # Targets
@@ -53,8 +54,8 @@ enrichment_outputs = (
 combined_configurations_output = (
     os.path.join(SAVEPATH, f"combined/syn.combined.{{libname}}.{PROJECT_NAME}.csv")
 )
-depth_output = (
-    os.path.join(SAVEPATH, f"combined/syn.depth.{{libname}}.{PROJECT_NAME}.csv")
+robustness_output = (
+    os.path.join(SAVEPATH, f"combined/syn.robustness.{{libname}}.{PROJECT_NAME}.csv")
 )
 summary_dict_output = (
     os.path.join(SAVEPATH, f"combined/syn.summary_dict.{PROJECT_NAME}.txt")
@@ -66,7 +67,31 @@ all_intermediate_outputs = expand(
 final_configurations_outputs = expand(
     combined_configurations_output, libname=LIBNAMES
 )
-final_depth_outputs = expand(depth_output, libname=LIBNAMES)
+final_robustness_outputs = expand(robustness_output, libname=LIBNAMES)
+
+if config["make_figs"]:
+    lollipop_plots = (
+        os.path.join(SAVEPATH, f"figures/lollipop.{{libname}}.{PROJECT_NAME}.{{ext}}")
+    )
+    bar_plots = os.path.join(SAVEPATH, f"figures/bars.{PROJECT_NAME}.{{ext}}")
+    upset_plots = (
+        os.path.join(SAVEPATH, f"figures/upset.{{libname}}.{PROJECT_NAME}.{{ext}}")
+    )
+    venn_metric = (
+        os.path.join(SAVEPATH, f"figures/venn.metriccomp.{PROJECT_NAME}.{{ext}}")
+    )
+    venn_method = (
+        os.path.join(SAVEPATH, f"figures/venn.methodcomp.{PROJECT_NAME}.{{ext}}")
+    )
+
+    all_bars = expand(bar_plots, ext=FIG_FORMATS)
+    all_vennmetric = expand(venn_metric, ext=FIG_FORMATS)
+    all_vennmethod = expand(venn_method, ext=FIG_FORMATS)
+    all_lollipop = expand(lollipop_plots, libname=LIBNAMES, ext=FIG_FORMATS)
+    all_upset = expand(upset_plots, libname=LIBNAMES, ext=FIG_FORMATS)
+    all_figs = all_lollipop + all_bars + all_vennmetric + all_vennmethod # + all_upset
+else:
+    all_figs = []
 
 # --------------------------------------------------
 # Final targets
@@ -75,9 +100,10 @@ final_depth_outputs = expand(depth_output, libname=LIBNAMES)
 rule all:
     input:
         final_configurations_outputs,
-        # summary_dict_output,
-        # all_intermediate_outputs,
-        # final_depth_outputs,
+        summary_dict_output,
+        all_intermediate_outputs,
+        final_robustness_outputs,
+        all_figs
 
 # --------------------------------------------------
 # Preprocessing
@@ -222,4 +248,34 @@ rule combine_results_from_different_configurations:
     shell:
         """
         python scripts/combine_results.py {params.savepath} {final_configurations_outputs}
+        """
+
+
+rule combine_results_from_different_libraries:
+    input:
+        final_configurations_outputs,
+    output:
+        summary_dict_output,
+        final_robustness_outputs,
+    params:
+        savepath=SAVEPATH
+    shell:
+        """
+        python scripts/combine_libs.py {params.savepath}
+        """
+
+# --------------------------------------------------
+# Figures
+# --------------------------------------------------
+
+rule make_plots:
+    input:
+        summary_dict_output,
+    output:
+        all_figs,
+    params:
+        savepath=SAVEPATH
+    shell:
+        """
+        python scripts/plots.py {params.savepath}
         """

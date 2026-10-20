@@ -1,9 +1,16 @@
 import os
 import yaml
+import pickle
 import mygene
 import pandas as pd
 from pathlib import Path
 from typing import Dict, Any
+
+
+def pickler(contents, filepath):
+    """Store arbitrary Python object in filepath"""
+    with open(filepath, "wb") as fp:
+        pickle.dump(contents, fp)
 
 
 def load_config(file_path: str) -> Dict[str, Any]:

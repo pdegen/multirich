@@ -40,8 +40,10 @@ def combine_results(dfs, is_go: bool = False) -> pd.DataFrame:
         # TO DO: use better p-val combination method
         summary_df["Combined pvalue"] = combined_df_common.xs("pvalue", axis=1, level=1).apply(mean_pval, axis=1)
         summary_df["Combined FDR"] = fdrcorrection(summary_df["Combined pvalue"])[1]
-    # else:
-    #     summary_df["Combined pvalue"] = combined_df_common.xs("p.adj", axis=1, level=1).apply(mean_pval, axis=1)
+    else:
+        print("TO DO: fix pvals")
+        summary_df["Combined pvalue"] = combined_df_common.xs("p.adj", axis=1, level=1).apply(mean_pval, axis=1)
+        summary_df["Combined FDR"] = fdrcorrection(summary_df["Combined pvalue"])[1]
 
     summary_df.columns = pd.MultiIndex.from_product([["Combined"], summary_df.columns])
     summary_df = pd.concat([combined_df_common, summary_df], axis=1)
@@ -53,15 +55,36 @@ def combine_results(dfs, is_go: bool = False) -> pd.DataFrame:
     if "Description" in summary_df.columns:
         summary_df["Description"] = summary_df.loc[:, pd.IndexSlice[:, "Description"]].apply(combine_col, axis=1)
         summary_df.drop("Description", level=1, axis=1, inplace=True)
+    else:
+        summary_df["Description"] = summary_df.index
 
     if is_go and "ONTOLOGY" in summary_df.columns:
         summary_df["ONTOLOGY"] = summary_df.loc[:, pd.IndexSlice[:, "ONTOLOGY"]].apply(combine_col, axis=1)
         summary_df.drop("ONTOLOGY", level=1, axis=1, inplace=True)
 
+    # Better multiindex
+    lvl0 = summary_df.columns.get_level_values(level=0)
+    lvl0 = [val.split(".")[0] for val in lvl0]
+    lvl00 = summary_df.columns.get_level_values(level=0)
+    lvl1 = [val.split(".")[1] if len(val.split(".")) > 1 else "nan" for val in lvl00]
+    lvl2 = list(summary_df.columns.get_level_values(level=1))
+
+    lvl0[-1] = "nan"
+
+    if is_go and False:  # TO DO
+        lvl0[-2] = "nan"
+        lvl2[-2] = "Description"
+        lvl2[-1] = "ONTOLOGY"
+    else:
+        lvl2[-1] = "Description"
+
+    tuples = list(zip(*[lvl0, lvl1, lvl2], strict=True))
+    summary_df.columns = pd.MultiIndex.from_tuples(tuples, names=["Tool", "Metric", "Value"])
+
     return summary_df
 
 
-def format_table(tab: pd.DataFrame, tool: str, metric: str, library: str) -> pd.DataFrame:
+def format_table(tab: pd.DataFrame, tool: str, metric: str) -> pd.DataFrame:
     tab.rename(
         {
             "NOM p-val": "pvalue",
@@ -117,7 +140,7 @@ def main(savepath: str, output_files: List[str]) -> None:
 
                 sep = "\t" if os.path.splitext(file)[-1] == ".tsv" else ","
                 tab = pd.read_csv(file, index_col=0, sep=sep)
-                tab = format_table(tab, tool, metric, library)
+                tab = format_table(tab, tool, metric)
                 tab_dict[tab.index.name] = tab
 
                 # string contains terms enriched in "both" directions;
@@ -127,6 +150,9 @@ def main(savepath: str, output_files: List[str]) -> None:
                         # lambda x: "Up" if x == "bottom" else "Down" if x == "top" else "Both"
                         lambda x: "Up" if x == "top" else "Down" if x == "bottom" else "Both"
                     )
+                # cerno does not have directionality info
+                elif tool.lower() == "cerno":
+                    tab["Direction"] = "Unknown"
                 else:
                     tab["Direction"] = tab["enrichmentScore"].apply(lambda x: "Up" if x > 0 else "Down")
 
@@ -137,7 +163,8 @@ def main(savepath: str, output_files: List[str]) -> None:
         cols = ["enrichmentScore", "pvalue", "qvalue", "p.adj", "Description", "Direction"]
         if is_go:
             cols += ["ONTOLOGY"]
-        cols = [col for col in cols if col in tab.columns]
+        common_cols = set.intersection(*(set(df.columns) for df in tab_dict.values()))  # TO DO
+        cols = [col for col in cols if col in common_cols]
         dfs = [d[cols] for d in tab_dict.values()]
         summary_df = combine_results(dfs, is_go)
         summary_df.to_csv(output_files_lib, index=True)
