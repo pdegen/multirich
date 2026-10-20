@@ -49,7 +49,7 @@ RUN R -q -e 'BiocManager::install(c( \
 # Verify R packages are available
 RUN R -q -e 'stopifnot(all(vapply( \
     c("DESeq2", "AnnotationDbi", "org.Hs.eg.db", \
-    "org.Mm.eg.db", "clusterProfiler", "recount3", "IRkernel"), \
+    "org.Mm.eg.db", "clusterProfiler", "recount3", "IRkernel", "tmod"), \
     requireNamespace, logical(1), quietly = TRUE)))' \
     && R --version
 

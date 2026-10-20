@@ -151,6 +151,31 @@ rule run_decoupler:
             "{output.outfile}"
         """
 
+rule run_cerno:
+    input:
+        infile=DESEQ2_OUTFILE,
+    output:
+        outfile=os.path.join(
+                SAVEPATH,
+                f"syn.cerno.{{metric}}.{{libname}}.{PROJECT_NAME}.csv",
+            )
+    params:
+        library=lambda wc: LIBRARIES[wc.libname],
+    wildcard_constraints:
+        metric="|".join(map(re.escape, METRICS)),
+        libname="|".join(map(re.escape, LIBNAMES)),
+    
+    shell:
+        r"""
+        echo "Running CERNO: {wildcards}"
+
+        Rscript scripts/run_cerno.R \
+            "{input.infile}" \
+            "{wildcards.metric}" \
+            "{params.library}" \
+            "{output.outfile}"
+        """
+
 # String runs with a fixed set of libraries
 # Retruns one df with all libraries; we will split manually into GO, KEGG
 # rule run_string:

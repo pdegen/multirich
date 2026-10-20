@@ -83,6 +83,8 @@ run_deseq2 <- function(file, control_tag, treat_tag, outfile, do_plot, conv_tabl
     stopifnot(cor(res$s2n, res$log2FoldChange, use = "complete.obs") > 0)
   }
 
+  res$pival <- -sign(res$log2FoldChange) * log10(res$pvalue)
+
   if (!is.null(conv_table) & file.exists(conv_table)) {
     print("Adding more gene identifiers")
     stopifnot(!is.null(keytype))
