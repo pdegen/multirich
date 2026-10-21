@@ -20,6 +20,7 @@ from upsetplot import UpSet
 
 sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
 from scripts.explore_results import get_sig_dict
+from scripts.metrics import experiment_wise_robustness, polarization
 
 
 def npg_palette():
@@ -35,6 +36,7 @@ def npg_palette():
         "#7E6148FF",
         "#B09C85FF",
     ]
+    palette += palette
     return sns.color_palette(palette, len(palette))
 
 
@@ -67,7 +69,14 @@ def plot_venn(sig_dict, tools, metrics, ax=None, pretty_print=None):
 
     n_sets = len(tools) * len(metrics)
     if n_sets not in [2, 3]:
-        raise Exception(f"Venn diagram with {n_sets} sets not supported")  # TO DO: venn4
+        Warning(f"Venn diagram with {n_sets} sets not supported, picking subset")  # TO DO: venn4
+        if len(metrics) > len(tools):
+            metrics = metrics[:3]
+            tools = [tools[0]]
+        else:
+            tools = tools[:3]
+            metrics = [metrics[0]]
+        n_sets = len(tools) * len(metrics)
 
     # idx = pd.IndexSlice
     # summary_df.loc[:, idx[tools, metrics, "p.adj"]]
@@ -102,6 +111,50 @@ def plot_venn(sig_dict, tools, metrics, ax=None, pretty_print=None):
 
     if not ax:
         return fig
+
+
+def plot_robustness_hist(
+    summary_dict: Dict,
+    lib: str,
+    max_robustness: int,
+    palette=None,
+    mark_robustness_thresh=0,
+    ax=None,
+    title="",
+    print_scores=True,
+):
+
+    sns.set_theme(font_scale=1.2)
+    if palette is None:
+        palette = npg_palette()
+
+    if ax is None:
+        with sns.axes_style("ticks"):
+            _, ax = plt.subplots(1, 1, figsize=(5, 5))
+            sns.despine()
+
+    robustness_df = summary_dict[lib]["robustness_df"]
+    h = sns.histplot(robustness_df["Robustness"], bins=max_robustness, discrete=True, ax=ax, alpha=1, color=palette[3])
+    h.bar_label(h.containers[0])
+    ax.set(title=title, xlabel="Configurations", ylabel="Terms")
+    ax.set_xticks(range(1, max_robustness + 1))
+    ax.set_xlim(0.25, max_robustness + 0.75)
+    if mark_robustness_thresh > 0:
+        ax.axvline(mark_robustness_thresh + 0.5, ls="--", color="red")
+
+    if print_scores:
+        robs, _ = np.histogram(robustness_df["Robustness"], bins=max_robustness, range=(1, max_robustness + 1))
+        ax.annotate(
+            f"Robustness: {experiment_wise_robustness(robs):.2f}\nPolarization: {polarization(robs):.2f}",
+            xy=(0.5, 0.95),
+            xycoords='axes fraction',
+            ha='center',
+            va='top',
+            bbox=dict(boxstyle='round,pad=0.5', fc='white', ec='gray', lw=1, alpha=1),
+            fontsize=10,
+            fontfamily='sans-serif',
+        )
+        return ax
 
 
 def make_bar_plots(

@@ -23,7 +23,6 @@ def create_summary_dict(
     summary_dict: Dict = {lib: {} for lib in lib_names}
     for lib in lib_names:
         summary_df = pd.read_csv(f"{savepath}/syn.combined.{lib}.{project_name}.csv", index_col=0, header=[0, 1, 2])
-        print(summary_df.head())
         summary_df.sort_values(by=("Combined", "nan", "Combined FDR"))
         summary_dict[lib]["summary_df"] = summary_df
         sig_dict = get_sig_dict(summary_df, tools, metrics, qval=qval, verbose=True)

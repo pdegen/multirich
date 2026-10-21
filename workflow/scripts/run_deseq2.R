@@ -99,6 +99,8 @@ run_deseq2 <- function(file, control_tag, treat_tag, outfile, do_plot, conv_tabl
       dplyr::mutate(SYMBOL = dplyr::coalesce(SYMBOL, .data[[keytype]]))
   }
 
+  res <- res |> rename(log2FoldChange=logFC)
+
   write.csv(
     as.data.frame(res),
     file = outfile

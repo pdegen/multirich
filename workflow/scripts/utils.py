@@ -6,6 +6,26 @@ import pandas as pd
 from pathlib import Path
 from typing import Dict, Any
 
+from memory_profiler import memory_usage
+from functools import wraps
+
+
+def profile_peak_memory(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        result = None
+
+        def run():
+            nonlocal result
+            result = func(*args, **kwargs)
+
+        peak_mem = memory_usage((run, (), {}), retval=False, max_usage=True, interval=0.05)
+
+        print(f"{func.__name__}: peak memory = {peak_mem:.1f} MiB")
+        return result
+
+    return wrapper
+
 
 def pickler(contents, filepath):
     """Store arbitrary Python object in filepath"""

@@ -1,4 +1,7 @@
 
+# TO DO: Move snake log to results folder?
+
+# TO DO: better pass --configfile argument? Must copy right configfile in combine_results.py
 configfile: "../config/config.yaml"
 
 import os
@@ -160,11 +163,12 @@ rule run_decoupler:
     params:
         method=lambda wc: wc.dc_method,
         library=lambda wc: LIBRARIES[wc.libname],
+    resources:
+        mem_mb=lambda wc: 8000 if wc.dc_method == "viper" else 0,
     wildcard_constraints:
         dc_method="|".join(map(re.escape, DC_TOOLS)),
         metric="|".join(map(re.escape, METRICS)),
         libname="|".join(map(re.escape, LIBNAMES)),
-    
     shell:
         r"""
         echo "Running decoupler: {wildcards}"
@@ -190,7 +194,6 @@ rule run_cerno:
     wildcard_constraints:
         metric="|".join(map(re.escape, METRICS)),
         libname="|".join(map(re.escape, LIBNAMES)),
-    
     shell:
         r"""
         echo "Running CERNO: {wildcards}"
