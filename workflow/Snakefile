@@ -23,7 +23,8 @@ for libname, lib in LIBRARIES.items():
         else:
             LIBRARIES[libname] = newlib
 
-TOOLS = config["tools"]
+TOOLS_DICT = config["tools_dict"]
+TOOLS = TOOLS_DICT.keys()
 
 # e.g. ["dc_gsea", "dc_ulm"] -> ["gsea", "ulm"]
 DC_TOOLS = [
@@ -38,6 +39,8 @@ PROJECT_NAME = config["project_name"]
 SAVEPATH = os.path.join("../results", PROJECT_NAME)
 FDR = config["FDR"]
 FIG_FORMATS = config["fig_formats"]
+CONTROL_TAG = config["control_tag"]
+TREAT_TAG = config["treat_tag"]
 
 # --------------------------------------------------
 # Targets
@@ -45,6 +48,7 @@ FIG_FORMATS = config["fig_formats"]
 
 GENE_CONVERTER = os.path.join(SAVEPATH, "conv.csv")
 DESEQ2_OUTFILE = os.path.join(SAVEPATH, "deseq2.csv")
+NORM_COUNTS = COUNTS.replace(".csv", ".norm.csv")
 
 DECOUPLER_OUTPUT = os.path.join(
     SAVEPATH,
@@ -64,9 +68,17 @@ summary_dict_output = (
     os.path.join(SAVEPATH, f"combined/syn.summary_dict.{PROJECT_NAME}.txt")
 )
 
-all_intermediate_outputs = expand(
-    enrichment_outputs, metric=METRICS, libname=LIBNAMES, tool=TOOLS
-)
+all_intermediate_outputs = [
+    output
+    for tool in TOOLS
+    for output in expand(
+        enrichment_outputs,
+        metric=METRICS if TOOLS_DICT[tool] != "unranked" else ["none"],
+        libname=LIBNAMES,
+        tool=[tool],
+    )
+]
+
 final_configurations_outputs = expand(
     combined_configurations_output, libname=LIBNAMES
 )
@@ -135,10 +147,11 @@ rule run_deseq2:
         counts = COUNTS,
         conv = GENE_CONVERTER
     output:
-        outfile = DESEQ2_OUTFILE
+        outfile = DESEQ2_OUTFILE,
+        norm_file = NORM_COUNTS
     params:
-        control_tag = config["control_tag"],
-        treat_tag = config["treat_tag"],
+        control_tag = CONTROL_TAG,
+        treat_tag = TREAT_TAG,
         keytype = KEYTYPE
     shell:
         """
@@ -203,6 +216,34 @@ rule run_cerno:
             "{wildcards.metric}" \
             "{params.library}" \
             "{output.outfile}"
+        """
+
+rule run_plage:
+    input:
+        countfile=NORM_COUNTS,
+        gene_converter = GENE_CONVERTER,
+    output:
+        outfile=os.path.join(
+                SAVEPATH,
+                f"syn.plage.none.{{libname}}.{PROJECT_NAME}.csv",
+            )
+    params:
+        library=lambda wc: LIBRARIES[wc.libname],
+        control_tag = CONTROL_TAG,
+        treat_tag = TREAT_TAG,
+    wildcard_constraints:
+        libname="|".join(map(re.escape, LIBNAMES)),
+    shell:
+        r"""
+        echo "Running PLAGE: {wildcards}"
+
+        Rscript scripts/run_plage.R \
+            "{input.countfile}" \
+            "{params.library}" \
+            "{output.outfile}" \
+            "{input.gene_converter}" \
+            "{params.control_tag}" \
+            "{params.treat_tag}"
         """
 
 # String runs with a fixed set of libraries

@@ -136,7 +136,7 @@ def plot_robustness_hist(
     robustness_df = summary_dict[lib]["robustness_df"]
     h = sns.histplot(robustness_df["Robustness"], bins=max_robustness, discrete=True, ax=ax, alpha=1, color=palette[3])
     h.bar_label(h.containers[0])
-    ax.set(title=title, xlabel="Configurations", ylabel="Terms")
+    ax.set(title=title, xlabel="Pipelines", ylabel="Terms")
     ax.set_xticks(range(1, max_robustness + 1))
     ax.set_xlim(0.25, max_robustness + 0.75)
     if mark_robustness_thresh > 0:

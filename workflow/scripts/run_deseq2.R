@@ -68,9 +68,13 @@ run_deseq2 <- function(file, control_tag, treat_tag, outfile, do_plot, conv_tabl
   res <- res[order(res$padj, na.last = TRUE), ]
   res$stat <- stat
 
+  norm_counts <- counts(dds, normalized = TRUE)
+  norm_file <- gsub(".csv", ".norm.csv", file)
+  if (!file.exists(norm_file))
+    write.csv(norm_counts, norm_file)
+
   add_s2n <- TRUE
   if (add_s2n) {
-    norm_counts <- counts(dds, normalized = TRUE)
     stopifnot(all(treat_cols %in% colnames(norm_counts)))
     stopifnot(all(control_cols %in% colnames(norm_counts)))
     s2n <- (rowMeans(norm_counts[, treat_cols, drop = FALSE]) -
@@ -99,7 +103,7 @@ run_deseq2 <- function(file, control_tag, treat_tag, outfile, do_plot, conv_tabl
       dplyr::mutate(SYMBOL = dplyr::coalesce(SYMBOL, .data[[keytype]]))
   }
 
-  res <- res |> rename(log2FoldChange=logFC)
+  res <- res |> rename(logFC=log2FoldChange)
 
   write.csv(
     as.data.frame(res),
