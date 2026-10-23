@@ -52,14 +52,20 @@ run_deseq2 <- function(file, control_tag, treat_tag, outfile, do_plot, conv_tabl
     row.names = colnames(counts)
   )
 
+  design <- model.matrix(~ condition, data = sample_info)
+  # Filter genes with very low counts
+  keep <- edgeR::filterByExpr(
+    y = round(as.matrix(counts)),
+    design = design
+  )
+
   dds <- DESeqDataSetFromMatrix(
-    countData = round(as.matrix(counts)),
+    countData = round(as.matrix(counts))[keep, , drop = FALSE],
     colData = sample_info,
     design = ~ condition
   )
 
-  # Filter genes with very low counts
-  dds <- dds[rowSums(counts(dds)) >= 10, ]
+  #dds <- dds[rowSums(counts(dds)) >= 10, ]
   dds <- DESeq(dds)
   res <- results(dds, contrast = c("condition", "treat", "control"))
   res <- res[order(res$padj, na.last = TRUE), ]

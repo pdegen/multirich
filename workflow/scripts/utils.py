@@ -108,7 +108,7 @@ def create_gmt_ensembleprot(df, output_file, min_size=0, max_size=1e30):
             cat = row["category"]
             description = row["description"]
             ensemblprot_list = row["#string_protein_id"]
-            if min_size <= len(ensemblprot_list) <= max_size:
+            if min_size <= len(ensemblprot_list) <= max_size and cat in ["BP", "MF", "CC"]:
                 # Format the row: term, cat, description, and list of ensemblprots
                 f.write(f"{term}\t{cat}\t{description}\t" + "\t".join(ensemblprot_list) + "\n")
 

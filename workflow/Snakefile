@@ -36,7 +36,7 @@ ORGANISM = config["organismKEGG"]
 COUNTS = config["counts"]
 KEYTYPE = config["keytype"]
 PROJECT_NAME = config["project_name"]
-SAVEPATH = os.path.join("../results", PROJECT_NAME)
+SAVEPATH = config["savepath"]
 FDR = config["FDR"]
 FIG_FORMATS = config["fig_formats"]
 CONTROL_TAG = config["control_tag"]
@@ -182,6 +182,8 @@ rule run_decoupler:
         dc_method="|".join(map(re.escape, DC_TOOLS)),
         metric="|".join(map(re.escape, METRICS)),
         libname="|".join(map(re.escape, LIBNAMES)),
+    benchmark:
+        os.path.join(SAVEPATH, f"benchmarks/bench.dc_{{dc_method}}.{{metric}}.{{libname}}.{PROJECT_NAME}.tsv")
     shell:
         r"""
         echo "Running decoupler: {wildcards}"

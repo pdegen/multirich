@@ -147,3 +147,4 @@ secrets/
 data_local
 untracked
 .devcontainer
+snakemake.sh
