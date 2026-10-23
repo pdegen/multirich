@@ -73,7 +73,7 @@ all_intermediate_outputs = [
     for tool in TOOLS
     for output in expand(
         enrichment_outputs,
-        metric=METRICS if TOOLS_DICT[tool] != "unranked" else ["none"],
+        metric=METRICS if TOOLS_DICT[tool] == "ranked" else ["none"],
         libname=LIBNAMES,
         tool=[tool],
     )

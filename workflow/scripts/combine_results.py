@@ -111,7 +111,7 @@ def main(savepath: str, output_files: List[str]) -> None:
 
     # metrics = config.get("metrics", [])
     libraries = config.get("libraries", [])
-    tools = config.get("tools", [])
+    tools = list(config.get("tools_dict", dict()).keys())
 
     input_files = glob.glob(f"{savepath}/syn.*[tc]sv")
 
@@ -151,7 +151,7 @@ def main(savepath: str, output_files: List[str]) -> None:
                         lambda x: "Up" if x == "top" else "Down" if x == "bottom" else "Both"
                     )
                 # cerno does not have directionality info
-                elif tool.lower() == "cerno":
+                elif tool.lower() == "cerno":  # TO DO: add isDirectional as param
                     tab["Direction"] = "Unknown"
                 else:
                     tab["Direction"] = tab["enrichmentScore"].apply(lambda x: "Up" if x > 0 else "Down")
@@ -163,6 +163,7 @@ def main(savepath: str, output_files: List[str]) -> None:
         cols = ["enrichmentScore", "pvalue", "qvalue", "p.adj", "Description", "Direction"]
         if is_go:
             cols += ["ONTOLOGY"]
+
         common_cols = set.intersection(*(set(df.columns) for df in tab_dict.values()))  # TO DO
         cols = [col for col in cols if col in common_cols]
         dfs = [d[cols] for d in tab_dict.values()]

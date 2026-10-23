@@ -97,7 +97,7 @@ def ensp_to_gene_symbol(ensp_ids, species):
     return symbols
 
 
-def create_gmt_ensembleprot(df, output_file):
+def create_gmt_ensembleprot(df, output_file, min_size=0, max_size=1e30):
     # Group by term and description (or category), and collect the ensemblprot IDs into lists
     grouped = df.groupby(["term", "category", "description"])["#string_protein_id"].apply(list).reset_index()
 
@@ -108,11 +108,12 @@ def create_gmt_ensembleprot(df, output_file):
             cat = row["category"]
             description = row["description"]
             ensemblprot_list = row["#string_protein_id"]
-            # Format the row: term, cat, description, and list of ensemblprots
-            f.write(f"{term}\t{cat}\t{description}\t" + "\t".join(ensemblprot_list) + "\n")
+            if min_size <= len(ensemblprot_list) <= max_size:
+                # Format the row: term, cat, description, and list of ensemblprots
+                f.write(f"{term}\t{cat}\t{description}\t" + "\t".join(ensemblprot_list) + "\n")
 
 
-def create_string_gmt(infile, outfile, orgid, species=""):
+def create_string_gmt(infile, outfile, orgid, species="", **kwargs):
     """
     Convert STRING db enrichment file to gmt file
     """
@@ -146,4 +147,4 @@ def create_string_gmt(infile, outfile, orgid, species=""):
 
     tab["category"] = tab["category"].replace(cat_dict)
 
-    create_gmt_ensembleprot(tab, outfile)
+    create_gmt_ensembleprot(tab, outfile, **kwargs)

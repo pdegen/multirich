@@ -560,7 +560,7 @@ if __name__ == "__main__":
         config = yaml.safe_load(stream)
 
     libraries = config.get("libraries", dict())
-    tools = config.get("tools", [])
+    tools = list(config.get("tools_dict", {}).keys())
     metrics = config.get("metrics", [])
     pretty_print = config.get("pretty_print", {})
     project_name = config.get("project_name")

@@ -114,8 +114,11 @@ if __name__ == "__main__":
         config = yaml.safe_load(stream)
 
     libs = config.get("libraries", dict())
-    tools = config.get("tools", [])
+    tools_dict = config.get("tools_dict", dict())
+    tools = list(tools_dict.keys())
     metrics = config.get("metrics", [])
+    if any([v != "ranked" for v in tools_dict.values()]):
+        metrics += ["none"]
     project_name = config.get("project_name")
     qval = config.get("qval")
     save = config.get("save_summary_dict")
