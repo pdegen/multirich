@@ -30,6 +30,23 @@ def trim_trailing_zeros(dat):
     return []
 
 
+def polarization_norm_std(bin_counts):
+    """
+    Compute the normalized standard deviation from histogram counts.
+    Histogram bins range [1, len(bin_counts)] with width 1.
+    """
+    bin_edges = np.arange(1, len(bin_counts) + 2)
+    counts = np.asarray(bin_counts, dtype=float)
+    edges = np.asarray(bin_edges, dtype=float)
+
+    centers = (edges[:-1] + edges[1:]) / 2
+    mean = np.average(centers, weights=counts)
+    variance = np.average((centers - mean) ** 2, weights=counts)
+
+    max_std = (bin_edges[-2] - bin_edges[0]) / 2
+    return np.sqrt(variance) / max_std
+
+
 def polarization(dat):
     """Mass fraction at extreme tails, penalized by asymmetry."""
     n_gene_sets = sum(dat)

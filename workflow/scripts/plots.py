@@ -20,7 +20,7 @@ from upsetplot import UpSet
 
 sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
 from scripts.explore_results import get_sig_dict
-from scripts.metrics import experiment_wise_robustness, polarization
+from scripts.metrics import experiment_wise_robustness, polarization_norm_std
 
 
 def npg_palette():
@@ -145,7 +145,7 @@ def plot_robustness_hist(
     if print_scores:
         robs, _ = np.histogram(robustness_df["Robustness"], bins=max_robustness, range=(1, max_robustness + 1))
         ax.annotate(
-            f"Robustness: {experiment_wise_robustness(robs):.2f}\nPolarization: {polarization(robs):.2f}",
+            f"Robustness: {experiment_wise_robustness(robs):.2f}\nPolarization: {polarization_norm_std(robs):.2f}",
             xy=(0.5, 0.95),
             xycoords='axes fraction',
             ha='center',
