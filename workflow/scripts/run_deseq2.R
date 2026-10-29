@@ -64,6 +64,8 @@ run_deseq2 <- function(file, control_tag, treat_tag, outfile, do_plot, conv_tabl
     colData = sample_info,
     design = ~ condition
   )
+  
+  counts <- counts[keep, ]
 
   #dds <- dds[rowSums(counts(dds)) >= 10, ]
   dds <- DESeq(dds)
@@ -91,6 +93,30 @@ run_deseq2 <- function(file, control_tag, treat_tag, outfile, do_plot, conv_tabl
     res$s2n <- s2n[match(rownames(res), rownames(norm_counts))]
     res$s2n[!is.finite(res$s2n)] <- NA_real_
     stopifnot(cor(res$s2n, res$log2FoldChange, use = "complete.obs") > 0)
+  }
+
+  add_bws <- TRUE # 12 s for 18k genes, 70 samples per condition
+  if (add_bws) {
+    suppressPackageStartupMessages(library(BWStest))
+    bws_results <- sapply(seq_len(nrow(counts)), function(i) {
+      as.numeric(bws_test(
+        as.numeric(counts[i, control_cols]),
+        as.numeric(counts[i, treat_cols])
+        )$statistic)
+      }) 
+    res$bws <- sign(res$log2FoldChange)*bws_results
+  }
+
+  add_msd <- TRUE
+  if (add_msd) {
+    # signed MSD. lfcShrink with apeglm returns Laplace-approxiamted posterior SD as lfcSE.
+    res$CI_left  <- res$log2FoldChange - qnorm(0.975) * res$lfcSE
+    res$CI_right <- res$log2FoldChange + qnorm(0.975) * res$lfcSE
+    res$msd_dir <- with(res, ifelse(
+        log2FoldChange > 0,
+        ifelse(CI_left > 0, CI_left, log2FoldChange),
+        ifelse(CI_right < 0, CI_right, log2FoldChange)
+    ))
   }
 
   res$pival <- -sign(res$log2FoldChange) * log10(res$pvalue)
