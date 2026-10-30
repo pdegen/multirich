@@ -112,11 +112,14 @@ run_deseq2 <- function(file, control_tag, treat_tag, outfile, do_plot, conv_tabl
     # signed MSD. lfcShrink with apeglm returns Laplace-approxiamted posterior SD as lfcSE.
     res$CI_left  <- res$log2FoldChange - qnorm(0.975) * res$lfcSE
     res$CI_right <- res$log2FoldChange + qnorm(0.975) * res$lfcSE
-    res$msd_dir <- with(res, ifelse(
-        log2FoldChange > 0,
-        ifelse(CI_left > 0, CI_left, log2FoldChange),
-        ifelse(CI_right < 0, CI_right, log2FoldChange)
-    ))
+    # res$msd <- with(res, ifelse(
+    #     log2FoldChange > 0,
+    #     ifelse(CI_left > 0, CI_left, log2FoldChange),
+    #     ifelse(CI_right < 0, CI_right, log2FoldChange)
+    # ))
+    res$msd <- sign(res$log2FoldChange) * pmin(abs(res$log2FoldChange), abs(res$CI_left), abs(res$CI_right))
+    res$CI_left <- NULL
+    res$CI_right <- NULL
   }
 
   res$pival <- -sign(res$log2FoldChange) * log10(res$pvalue)

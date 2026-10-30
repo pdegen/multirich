@@ -1,4 +1,5 @@
 import numpy as np
+from sklearn.metrics import matthews_corrcoef, precision_score, recall_score, f1_score, accuracy_score
 
 
 def weighted_mean_robustness(dat):
@@ -77,3 +78,21 @@ def polarization_sqrdextrm_meanb(dat):
     mean_balance = 4 * mean_position * (1 - mean_position)
 
     return squared_extremity * mean_balance
+
+
+def binary_class_metrics(pred, truth):
+    mcc = matthews_corrcoef(truth, pred)
+    precision = precision_score(truth, pred, zero_division=0)
+    recall = recall_score(truth, pred, zero_division=0)
+    f1 = f1_score(truth, pred, zero_division=0)
+    accuracy = accuracy_score(truth, pred)
+    return mcc, precision, recall, f1, accuracy
+
+
+def print_binary_class_metrics(pred, truth):
+    mcc, precision, recall, f1, accuracy = metrics(pred, truth)
+    print(f"{'MCC:':<12} {mcc:.3f}")
+    print(f"{'Precision:':<12} {precision:.3f}")
+    print(f"{'Recall:':<12} {recall:.3f}")
+    print(f"{'Accuracy:':<12} {accuracy:.3f}")
+    print(f"{'F1 Score:':<12} {f1:.3f}")

@@ -74,18 +74,18 @@ def format_robustness_df(
     # Column order
     cols = ["Description", "Robustness", "Direction", "Combined FDR"]
 
-    if "ONTOLOGY" in d.columns:
-        cols.append("ONTOLOGY")
+    if "Category" in d.columns:
+        cols.insert(2, "Category")
 
     cols.append("Configurations")
 
     # Check if genes from gmt file can be appended
     gmt_file = libraries[lib]
     gmt_found = False
-    if gmt_file.endswith(".gmt") and os.path.isfile(gmt_file):
+    if gmt_file.endswith(".gmt") and (os.path.isfile(gmt_file)):
         gmt_found = True
-    elif os.path.isfile(os.path.join("resources/Ontologies", gmt_file)):
-        gmt_file = os.path.join("resources/Ontologies", gmt_file)
+    elif os.path.isfile(os.path.join("../resources/Ontologies", gmt_file)):
+        gmt_file = os.path.join("../resources/Ontologies", gmt_file)
         gmt_found = True
     if gmt_found:
         print("Attempting to append genes from .gmt to robustness df")
@@ -97,6 +97,16 @@ def format_robustness_df(
             cols.append("Genes")
         else:
             print("No 'Genes' column found in gmt file...")
+    elif gmt_file.endswith(".gmt"):
+        print(f"gmt file not found: {gmt_file}")
+
+    if gmt_found and (d.index[:10] == d["Description"].str.strip().iloc[:10]).all():
+        print("Possibly missing term description, adding from gmt file")
+        d["Description"] = gmt.loc[d.index, "Description"]
+
+        if "Category" in gmt.columns and "Category" not in d.columns:
+            d["Category"] = gmt.loc[d.index, "Category"]
+            cols.insert(1, "Category")
 
     d = d[cols]
     d.to_csv(outfile)

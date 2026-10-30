@@ -181,7 +181,7 @@ def make_bar_plots(
         sns.despine()
     axes = axes.flatten()
 
-    # Intersection robustness
+    # Robustness
 
     for ax, lib in zip(axes[:nlib], libraries.keys(), strict=False):
         robustness_df = summary_dict[lib]["robustness_df"]
@@ -217,7 +217,7 @@ def make_bar_plots(
         qqv = qv.sum().reset_index()
         if pretty_print:
             qqv.replace({"Tool": pretty_print, "Metric": pretty_print}, inplace=True)
-        qqv.index = qqv["Tool"] + "\n" + qqv["Metric"]
+        qqv.index = qqv["Tool"] + "\n" + qqv["Metric"] if len(qqv.index) < 10 else qqv["Tool"] + " " + qqv["Metric"]
         qqv = qqv.drop(["Tool", "Metric"], axis=1)
         qqv = qqv.sort_values(by=qqv.columns[0], ascending=False)
 
@@ -231,7 +231,8 @@ def make_bar_plots(
         for i in b.containers:
             b.bar_label(i)
 
-        ax.set_xticks(ax.get_xticks(), ax.get_xticklabels(), rotation=60, ha="right")
+        rotation = 60 if len(qqv.index) < 10 else 90
+        ax.set_xticks(ax.get_xticks(), ax.get_xticklabels(), rotation=rotation, ha="right")
         ax.set(title=lib, ylabel="Terms", xlabel=None)
 
         # apply offset transform to all x ticklabels.
