@@ -67,7 +67,9 @@ robustness_output = (
 summary_dict_output = (
     os.path.join(SAVEPATH, f"combined/syn.summary_dict.{PROJECT_NAME}.txt")
 )
-
+summary_stats_output = (
+    os.path.join(SAVEPATH, f"combined/syn.sumstats.{PROJECT_NAME}.csv")
+)
 all_intermediate_outputs = [
     output
     for tool in TOOLS
@@ -118,6 +120,7 @@ rule all:
         summary_dict_output,
         all_intermediate_outputs,
         final_robustness_outputs,
+        summary_stats_output,
         all_figs
 
 # --------------------------------------------------
@@ -324,4 +327,19 @@ rule make_plots:
     shell:
         """
         python scripts/plots.py {params.savepath}
+        """
+
+# --------------------------------------------------
+# Cmpute summary statistics and predictors
+# --------------------------------------------------
+rule summarize_results:
+    input:
+        summary_dict_output,
+    output:
+        summary_stats_output,
+    params:
+        savepath=SAVEPATH
+    shell:
+        """
+        python scripts/summarize.py {params.savepath} 0.05 # TO DO
         """

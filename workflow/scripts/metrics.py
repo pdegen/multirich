@@ -1,4 +1,5 @@
 import numpy as np
+from collections import Counter
 from sklearn.metrics import matthews_corrcoef, precision_score, recall_score, f1_score, accuracy_score
 
 
@@ -96,3 +97,9 @@ def print_binary_class_metrics(pred, truth):
     print(f"{'Recall:':<12} {recall:.3f}")
     print(f"{'Accuracy:':<12} {accuracy:.3f}")
     print(f"{'F1 Score:':<12} {f1:.3f}")
+
+
+def compute_pleiotropy(go_ontology: dict, genes: list[str]) -> dict[str, int]:
+    counts = Counter(gene for gene_list in go_ontology.values() for gene in set(gene_list))
+
+    return {gene: counts[gene] for gene in genes}

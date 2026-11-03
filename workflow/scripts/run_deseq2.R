@@ -122,7 +122,8 @@ run_deseq2 <- function(file, control_tag, treat_tag, outfile, do_plot, conv_tabl
     res$CI_right <- NULL
   }
 
-  res$pival <- -sign(res$log2FoldChange) * log10(res$pvalue)
+  res$slp <- -sign(res$log2FoldChange) * log10(res$pvalue)
+  res$pival <- -res$log2FoldChange * log10(res$pvalue)
 
   if (!is.null(conv_table) & file.exists(conv_table)) {
     print("Adding more gene identifiers")
@@ -139,6 +140,10 @@ run_deseq2 <- function(file, control_tag, treat_tag, outfile, do_plot, conv_tabl
   }
 
   res <- res |> rename(logFC=log2FoldChange)
+
+  if ("ENSEMBL" %in% colnames(res)) {
+    res <- res |> tibble::column_to_rownames("ENSEMBL")
+  }
 
   write.csv(
     as.data.frame(res),

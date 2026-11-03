@@ -61,15 +61,20 @@ def gmt2df(gmt_file) -> pd.DataFrame:
     return pd.DataFrame(gene_sets)
 
 
-def gmt2dict(file_path: str) -> dict[str, list[str]]:
-    """Loads a GMT-like file into a dict: pathway -> list of genes"""
+def gmt2dict(file_path: str, gene_start=2) -> dict[str, list[str]]:
+    """
+    Loads a GMT-like file into a dict: pathway -> list of genes
+    gene_start: col index of first gene in a row
+        use 2 if gmt contains description
+        use 3 if gmt contains subontology and description
+    """
     pathways = {}
     with open(file_path, "r") as f:
         for line in f:
             parts = line.strip().split("\t")
             if len(parts) >= 3:
                 pathway_name = parts[0]
-                genes = parts[2:]  # skip description
+                genes = parts[gene_start:]
                 pathways[pathway_name] = genes
     return pathways
 
