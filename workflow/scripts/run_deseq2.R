@@ -10,7 +10,11 @@ run_deseq2 <- function(file, control_tag, treat_tag, outfile, do_plot, conv_tabl
   }
 
   # Read gene count table; first column contains gene IDs
-  counts_df <- read.csv(file, row.names = 1, check.names = FALSE)
+  if (grepl("\\.tsv$", file, ignore.case = TRUE)) {
+    counts_df <- read.delim(file, row.names = 1, check.names = FALSE)
+  } else {
+    counts_df <- read.csv(file, row.names = 1, check.names = FALSE)
+  }
   if (anyDuplicated(rownames(counts_df))) {
     dup_rows <- duplicated(rownames(counts_df))
     message("Removing ", sum(dup_rows), " duplicate row(s) from counts.")
@@ -20,8 +24,8 @@ run_deseq2 <- function(file, control_tag, treat_tag, outfile, do_plot, conv_tabl
   storage.mode(counts) <- "numeric"
 
   if (anyNA(counts) || any(!is.finite(counts)) ||
-      any(counts < 0) || any(counts != floor(counts))) {
-    stop("Counts must be finite, non-negative integers.")
+      any(counts < 0)) {
+    stop("Counts must be finite, non-negative numbers.")
   }
 
   # Identify control and treatment samples using column-name tags
@@ -77,7 +81,7 @@ run_deseq2 <- function(file, control_tag, treat_tag, outfile, do_plot, conv_tabl
   res$stat <- stat
 
   norm_counts <- counts(dds, normalized = TRUE)
-  norm_file <- gsub(".csv", ".norm.csv", file)
+  norm_file <- sub("\\.(csv|tsv)$", ".norm.csv", file)
   if (!file.exists(norm_file))
     write.csv(norm_counts, norm_file)
 

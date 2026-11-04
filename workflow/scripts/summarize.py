@@ -5,12 +5,13 @@ import sys
 import argparse
 import numpy as np
 import pandas as pd
+import pickle
 from pathlib import Path
 from itertools import chain
 
 sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
 from scripts.utils import load_config, gmt2dict
-from scripts.metrics import compute_pleiotropy
+from scripts.metrics import compute_pleiotropy, experiment_wise_robustness, polarization_norm_std
 
 
 def main(savepath: str, fdr_deg: float) -> None:
@@ -26,12 +27,20 @@ def main(savepath: str, fdr_deg: float) -> None:
     organism = config.get("organismKEGG", str)
     project_name = config.get("project_name", str)
 
-    counts = pd.read_csv(Path(countsfile), index_col=0)
+    tools_dict = config.get("tools_dict", dict())
+    metrics = config.get("metrics", [])
+    max_robustness = len(metrics) * len(tools_dict)
+
+    sep = "," if Path(countsfile).suffix.lower() == ".csv" else "\t"
+    counts = pd.read_csv(Path(countsfile), index_col=0, sep=sep)
     dea = pd.read_csv(Path(savepath, "deseq2.csv"), index_col=0)
     disp = pd.read_csv(Path(savepath, "deseq2_dispersions.csv"), index_col=0)
     deg = dea[dea["padj"] < fdr_deg].sort_values(by="padj")[:100]["SYMBOL"]  # TO DO
     sample_size_control = len([col for col in counts.columns if control_tag in col])
     sample_size_treat = len([col for col in counts.columns if treat_tag in col])
+    with open(Path(f"{savepath}/combined/syn.summary_dict.{project_name}.txt"), "rb") as f:
+        summary_dict = pickle.load(f)
+
     dfout = pd.DataFrame()
     for lib in libnames:
         gmtfile = Path("../resources/Ontologies", libraries[lib])  # TO DO
@@ -39,6 +48,8 @@ def main(savepath: str, fdr_deg: float) -> None:
         p = compute_pleiotropy(libdict, deg.values)
         libgenes = set(chain.from_iterable(libdict.values()))
         db_coverage = set(dea["SYMBOL"].values).intersection(libgenes)
+        robustness_df = summary_dict[lib]["robustness_df"]
+        robs, _ = np.histogram(robustness_df["Robustness"], bins=max_robustness, range=(1, max_robustness + 1))
 
         preds = {
             "Project": project_name,
@@ -55,6 +66,8 @@ def main(savepath: str, fdr_deg: float) -> None:
             "signal_concentration": dea["logFC"].abs().sort_values(ascending=False).iloc[: int(0.05 * len(dea))].sum()
             / dea["logFC"].abs().sum(),
             "db_coverage": len(db_coverage),
+            "Robustness": experiment_wise_robustness(robs),
+            "Polarization": polarization_norm_std(robs),
         }
 
         dfout = pd.concat([dfout, pd.DataFrame.from_dict(preds, orient="index").T], axis=0)

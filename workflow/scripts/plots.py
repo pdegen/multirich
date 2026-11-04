@@ -23,6 +23,28 @@ from scripts.explore_results import get_sig_dict
 from scripts.metrics import experiment_wise_robustness, polarization_norm_std
 
 
+def glasbey_palette():
+    # palette = glasbey.extend_palette("tab10", palette_size=15)
+    palette = [
+        '#1f77b4',
+        '#ff7f0e',
+        '#2ca02c',
+        '#d62728',
+        '#9467bd',
+        '#8c564b',
+        '#e377c2',
+        '#7f7f7f',
+        '#bcbd22',
+        '#17becf',
+        '#a6b2ff',
+        '#d7aa9e',
+        '#8e7500',
+        '#b20096',
+        '#8eba96',
+    ]
+    return sns.color_palette(palette, len(palette))
+
+
 def npg_palette():
     palette = [
         "#E64B35FF",
@@ -113,6 +135,35 @@ def plot_venn(sig_dict, tools, metrics, ax=None, pretty_print=None):
         return fig
 
 
+def plot_nterms_bars(summary_dict, lib, ax, qval=0.05, pretty_print=None, title=None, **kwargs):
+    summary_df = summary_dict[lib]["summary_df"]
+    qv = summary_df.drop(["Combined", "nan"], axis=1, level=0)
+    qv = qv.xs("p.adj", level=2, axis=1)
+    qv = qv.replace(np.nan, 1)
+    qv = qv < qval
+
+    qqv = qv.sum().reset_index()
+    if pretty_print:
+        qqv.replace({"Tool": pretty_print, "Metric": pretty_print}, inplace=True)
+    # qqv.index = qqv["Tool"] + "\n" + qqv["Metric"] if len(qqv.index) < 10 else qqv["Tool"] + " " + qqv["Metric"]
+    qqv.index = qqv["Tool"] + " " + qqv["Metric"]
+    qqv = qqv.drop(["Tool", "Metric"], axis=1)
+    qqv = qqv.sort_values(by=qqv.columns[0], ascending=False)
+
+    qqv["hue"] = qqv.index
+
+    b = sns.barplot(data=qqv, x=qqv.index, y=qqv.iloc[:, 0], ax=ax, alpha=1, hue="hue", **kwargs)
+
+    for c in b.containers:
+        labels = [f"{v:.0f}" if v < 100 else "" for v in c.datavalues]
+        b.bar_label(c, labels=labels)
+
+    rotation = 60 if len(qqv.index) < 10 else 90
+    ax.set_xticks(ax.get_xticks(), ax.get_xticklabels(), rotation=rotation, ha="right" if rotation == 60 else "center")
+    title = lib if not title else title
+    ax.set(title=title, ylabel="Terms", xlabel=None)
+
+
 def plot_robustness_hist(
     summary_dict: Dict,
     lib: str,
@@ -126,7 +177,7 @@ def plot_robustness_hist(
 
     sns.set_theme(font_scale=1.2)
     if palette is None:
-        palette = npg_palette()
+        palette = glasbey_palette()
 
     if ax is None:
         with sns.axes_style("ticks"):
@@ -135,7 +186,10 @@ def plot_robustness_hist(
 
     robustness_df = summary_dict[lib]["robustness_df"]
     h = sns.histplot(robustness_df["Robustness"], bins=max_robustness, discrete=True, ax=ax, alpha=1, color=palette[3])
-    h.bar_label(h.containers[0])
+    # h.bar_label(h.containers[0])
+    labels = [f"{v:.0f}" if v < 100 else "" for v in h.containers[0].datavalues]
+    h.bar_label(h.containers[0], labels=labels)
+
     ax.set(title=title, xlabel="Pipelines", ylabel="Terms")
     ax.set_xticks(range(1, max_robustness + 1))
     ax.set_xlim(0.25, max_robustness + 0.75)
@@ -167,12 +221,13 @@ def make_bar_plots(
     palette=None,
     max_robustness: int = 0,
     ext: str = "pdf",
-    suptitle=None,
-    mark_robustness_thresh=0,
+    suptitle: str = None,
+    mark_robustness_thresh: int = 0,
+    print_scores: bool = True,
 ):
     sns.set_theme(font_scale=1.2)
     if palette is None:
-        palette = npg_palette()
+        palette = glasbey_palette()
 
     nlib = len(libraries.keys())
 
@@ -182,7 +237,7 @@ def make_bar_plots(
     axes = axes.flatten()
 
     # Robustness
-
+    # TO DO: use functions defined above
     for ax, lib in zip(axes[:nlib], libraries.keys(), strict=False):
         robustness_df = summary_dict[lib]["robustness_df"]
         if len(robustness_df) < 1:
@@ -196,7 +251,9 @@ def make_bar_plots(
             alpha=1,
             color=palette[3],
         )
-        h.bar_label(h.containers[0])
+        # h.bar_label(h.containers[0])
+        labels = [f"{v:.0f}" if v < 100 else "" for v in h.containers[0].datavalues]
+        h.bar_label(h.containers[0], labels=labels)
         ax.set(title=lib, xlabel="Robustness", ylabel="Terms")
         xmax = max_robustness if max_robustness else robustness_df["Robustness"].max()
         ax.set_xticks(range(1, xmax + 1))
@@ -204,6 +261,18 @@ def make_bar_plots(
         if mark_robustness_thresh > 0:
             ax.axvline(mark_robustness_thresh + 0.5, ls="--", color="red")
         # ax.grid(axis="x")
+        if print_scores:
+            robs, _ = np.histogram(robustness_df["Robustness"], bins=max_robustness, range=(1, max_robustness + 1))
+            ax.annotate(
+                f"Robustness: {experiment_wise_robustness(robs):.2f}\nPolarization: {polarization_norm_std(robs):.2f}",
+                xy=(0.5, 0.95),
+                xycoords='axes fraction',
+                ha='center',
+                va='top',
+                bbox=dict(boxstyle='round,pad=0.5', fc='white', ec='gray', lw=1, alpha=1),
+                fontsize=10,
+                fontfamily='sans-serif',
+            )
 
     # Number of terms
 

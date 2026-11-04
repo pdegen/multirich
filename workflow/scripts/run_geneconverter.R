@@ -29,7 +29,12 @@ if (!interactive()) {
     keytype <- args[2]
     organismKEGG <- args[3]
     outfile <- args[4]
-    df <- read.csv(input_file, row.names = 1)
+
+    if (grepl("\\.tsv$", input_file, ignore.case = TRUE)) {
+        df <- read.delim(input_file, row.names = 1, check.names = FALSE)
+    } else {
+        df <- read.csv(input_file, row.names = 1, check.names = FALSE)
+    }
 
     if (organismKEGG == "hsa") {
         suppressPackageStartupMessages(library(org.Hs.eg.db))

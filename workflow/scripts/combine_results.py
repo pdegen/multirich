@@ -109,11 +109,17 @@ def main(savepath: str, output_files: List[str]) -> None:
     shutil.copy(orig_config_file, config_file)
     config = load_config(config_file)
 
-    # metrics = config.get("metrics", [])
+    metrics = config.get("metrics", [])
     libraries = config.get("libraries", [])
+    libnames = list(libraries.keys())
     tools = list(config.get("tools_dict", dict()).keys())
 
-    input_files = glob.glob(f"{savepath}/syn.*[tc]sv")
+    input_files = []
+
+    for f in glob.glob(f"{savepath}/syn.*[tc]sv"):
+        parts = os.path.basename(f).split(".")
+        if len(parts) >= 4 and parts[2] in metrics and parts[3] in libnames and parts[1] in tools:
+            input_files.append(f)
 
     if len(input_files) < 2:
         print("Savepath:", savepath)

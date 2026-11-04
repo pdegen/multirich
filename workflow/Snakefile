@@ -48,7 +48,7 @@ TREAT_TAG = config["treat_tag"]
 
 GENE_CONVERTER = os.path.join(SAVEPATH, "conv.csv")
 DESEQ2_OUTFILE = os.path.join(SAVEPATH, "deseq2.csv")
-NORM_COUNTS = COUNTS.replace(".csv", ".norm.csv")
+NORM_COUNTS = COUNTS.replace(".csv", ".norm.csv").replace(".tsv", ".norm.csv")
 
 DECOUPLER_OUTPUT = os.path.join(
     SAVEPATH,
