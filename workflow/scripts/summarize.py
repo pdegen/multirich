@@ -14,7 +14,7 @@ from scripts.utils import load_config, gmt2dict
 from scripts.metrics import compute_pleiotropy, experiment_wise_robustness, polarization_norm_std
 
 
-def main(savepath: str, fdr_deg: float) -> None:
+def main(savepath: str, fdr_deg: float, max_deg_frac: float = 0.2) -> None:
     # Get latest config file
     config_file = os.path.join(savepath, "config.yaml")
     config = load_config(config_file)
@@ -35,7 +35,9 @@ def main(savepath: str, fdr_deg: float) -> None:
     counts = pd.read_csv(Path(countsfile), index_col=0, sep=sep)
     dea = pd.read_csv(Path(savepath, "deseq2.csv"), index_col=0)
     disp = pd.read_csv(Path(savepath, "deseq2_dispersions.csv"), index_col=0)
-    deg = dea[dea["padj"] < fdr_deg].sort_values(by="padj")[:100]["SYMBOL"]  # TO DO
+    deg = dea[dea["padj"] < fdr_deg].sort_values(by="padj")["SYMBOL"]
+    max_deg = int(max_deg_frac * len(dea))
+    deg = deg.iloc[:max_deg]
     sample_size_control = len([col for col in counts.columns if control_tag in col])
     sample_size_treat = len([col for col in counts.columns if treat_tag in col])
     with open(Path(f"{savepath}/combined/syn.summary_dict.{project_name}.txt"), "rb") as f:
@@ -44,7 +46,7 @@ def main(savepath: str, fdr_deg: float) -> None:
     dfout = pd.DataFrame()
     for lib in libnames:
         gmtfile = Path("../resources/Ontologies", libraries[lib])  # TO DO
-        libdict = gmt2dict(gmtfile, gene_start=3)  # TO DO
+        libdict = gmt2dict(gmtfile)
         p = compute_pleiotropy(libdict, deg.values)
         libgenes = set(chain.from_iterable(libdict.values()))
         db_coverage = set(dea["SYMBOL"].values).intersection(libgenes)
@@ -61,7 +63,7 @@ def main(savepath: str, fdr_deg: float) -> None:
             "Sample size": sample_size_control + sample_size_treat,
             "Organism": organism,
             "n_genes": len(dea),
-            "med abs logFC ": dea["logFC"].abs().median(),
+            "med abs logFC": dea["logFC"].abs().median(),
             "med disp final": disp["dispersion_final"].median(),
             "signal_concentration": dea["logFC"].abs().sort_values(ascending=False).iloc[: int(0.05 * len(dea))].sum()
             / dea["logFC"].abs().sum(),

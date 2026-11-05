@@ -32,6 +32,11 @@ DC_TOOLS = [
     for tool in TOOLS
     if tool.startswith("dc_")
 ]
+PIANO_TOOLS = [
+    tool.removeprefix("piano_")
+    for tool in TOOLS
+    if tool.startswith("piano_")
+]
 ORGANISM = config["organismKEGG"]
 COUNTS = config["counts"]
 KEYTYPE = config["keytype"]
@@ -53,6 +58,11 @@ NORM_COUNTS = COUNTS.replace(".csv", ".norm.csv").replace(".tsv", ".norm.csv")
 DECOUPLER_OUTPUT = os.path.join(
     SAVEPATH,
     f"syn.dc_{{dc_method}}.{{metric}}.{{libname}}.{PROJECT_NAME}.csv",
+)
+
+PIANO_OUTPUT = os.path.join(
+    SAVEPATH,
+    f"syn.piano_{{piano_method}}.{{metric}}.{{libname}}.{PROJECT_NAME}.csv",
 )
 
 enrichment_outputs = (
@@ -249,6 +259,32 @@ rule run_plage:
             "{input.gene_converter}" \
             "{params.control_tag}" \
             "{params.treat_tag}"
+        """
+
+rule run_piano:
+    input:
+        infile=DESEQ2_OUTFILE,
+    output:
+        outfile=PIANO_OUTPUT,
+    params:
+        method=lambda wc: wc.piano_method,
+        library=lambda wc: LIBRARIES[wc.libname],
+    wildcard_constraints:
+        piano_method="|".join(map(re.escape, PIANO_TOOLS)),
+        metric="|".join(map(re.escape, METRICS)),
+        libname="|".join(map(re.escape, LIBNAMES)),
+    benchmark:
+        os.path.join(SAVEPATH, f"benchmarks/bench.piano_{{piano_method}}.{{metric}}.{{libname}}.{PROJECT_NAME}.tsv")
+    shell:
+        r"""
+        echo "Running Piano: {wildcards}"
+
+        Rscript scripts/run_piano.R \
+            "{input.infile}" \
+            "{wildcards.metric}" \
+            "{params.library}" \
+            "{output.outfile}" \
+            --geneSetStat "{params.method}"
         """
 
 # String runs with a fixed set of libraries

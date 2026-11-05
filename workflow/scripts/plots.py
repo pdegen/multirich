@@ -24,7 +24,7 @@ from scripts.metrics import experiment_wise_robustness, polarization_norm_std
 
 
 def glasbey_palette():
-    # palette = glasbey.extend_palette("tab10", palette_size=15)
+    # palette = glasbey.extend_palette("tab10", palette_size=20)
     palette = [
         '#1f77b4',
         '#ff7f0e',
@@ -41,6 +41,11 @@ def glasbey_palette():
         '#8e7500',
         '#b20096',
         '#8eba96',
+        '#00795d',
+        '#6545ff',
+        '#4dd728',
+        '#ce7165',
+        '#1ca6ff',
     ]
     return sns.color_palette(palette, len(palette))
 
@@ -155,7 +160,10 @@ def plot_nterms_bars(summary_dict, lib, ax, qval=0.05, pretty_print=None, title=
     b = sns.barplot(data=qqv, x=qqv.index, y=qqv.iloc[:, 0], ax=ax, alpha=1, hue="hue", **kwargs)
 
     for c in b.containers:
-        labels = [f"{v:.0f}" if v < 100 else "" for v in c.datavalues]
+        if len(b.containers) <= 15:
+            labels = [f"{v:.0f}" if v < 100 else "" for v in c.datavalues]
+        else:
+            labels = [f"{v:.0f}" if v < 10 else "" for v in c.datavalues]
         b.bar_label(c, labels=labels)
 
     rotation = 60 if len(qqv.index) < 10 else 90
@@ -168,7 +176,7 @@ def plot_robustness_hist(
     summary_dict: Dict,
     lib: str,
     max_robustness: int,
-    palette=None,
+    color=None,
     mark_robustness_thresh=0,
     ax=None,
     title="",
@@ -176,8 +184,8 @@ def plot_robustness_hist(
 ):
 
     sns.set_theme(font_scale=1.2)
-    if palette is None:
-        palette = glasbey_palette()
+    if color is None:
+        color = glasbey_palette()[0]
 
     if ax is None:
         with sns.axes_style("ticks"):
@@ -185,9 +193,12 @@ def plot_robustness_hist(
             sns.despine()
 
     robustness_df = summary_dict[lib]["robustness_df"]
-    h = sns.histplot(robustness_df["Robustness"], bins=max_robustness, discrete=True, ax=ax, alpha=1, color=palette[3])
+    h = sns.histplot(robustness_df["Robustness"], bins=max_robustness, discrete=True, ax=ax, alpha=1, color=color)
     # h.bar_label(h.containers[0])
-    labels = [f"{v:.0f}" if v < 100 else "" for v in h.containers[0].datavalues]
+    if len(h.containers[0].datavalues) <= 15:
+        labels = [f"{v:.0f}" if v < 100 else "" for v in h.containers[0].datavalues]
+    else:
+        labels = [f"{v:.0f}" if v < 10 else "" for v in h.containers[0].datavalues]
     h.bar_label(h.containers[0], labels=labels)
 
     ax.set(title=title, xlabel="Pipelines", ylabel="Terms")
@@ -224,6 +235,7 @@ def make_bar_plots(
     suptitle: str = None,
     mark_robustness_thresh: int = 0,
     print_scores: bool = True,
+    hue_order: list[str] = None,
 ):
     sns.set_theme(font_scale=1.2)
     if palette is None:
@@ -249,14 +261,19 @@ def make_bar_plots(
             discrete=True,
             ax=ax,
             alpha=1,
-            color=palette[3],
+            color=npg_palette()[3],
         )
         # h.bar_label(h.containers[0])
-        labels = [f"{v:.0f}" if v < 100 else "" for v in h.containers[0].datavalues]
+        if len(h.containers[0].datavalues) <= 15:
+            labels = [f"{v:.0f}" if v < 100 else "" for v in h.containers[0].datavalues]
+        else:
+            labels = [f"{v:.0f}" if v < 10 else "" for v in h.containers[0].datavalues]
         h.bar_label(h.containers[0], labels=labels)
         ax.set(title=lib, xlabel="Robustness", ylabel="Terms")
         xmax = max_robustness if max_robustness else robustness_df["Robustness"].max()
         ax.set_xticks(range(1, xmax + 1))
+        if xmax > 15:
+            ax.set_xticklabels([1] + [i if i % 5 == 0 else "" for i in range(2, xmax)] + [xmax])
         ax.set_xlim(0.25, xmax + 0.75)
         if mark_robustness_thresh > 0:
             ax.axvline(mark_robustness_thresh + 0.5, ls="--", color="red")
@@ -290,15 +307,19 @@ def make_bar_plots(
         qqv = qqv.drop(["Tool", "Metric"], axis=1)
         qqv = qqv.sort_values(by=qqv.columns[0], ascending=False)
 
-        if ax == axes[nlib]:
+        if ax == axes[nlib] and not hue_order:
             hue_order = {qqv.index[i]: palette[i] for i in range(len(qqv))}
 
         qqv["hue"] = qqv.index
         b = sns.barplot(
             data=qqv, x=qqv.index, y=qqv.iloc[:, 0], ax=ax, alpha=1, hue="hue", palette=palette, hue_order=hue_order
         )
-        for i in b.containers:
-            b.bar_label(i)
+        for c in b.containers:
+            if len(b.containers) <= 15:
+                labels = [f"{v:.0f}" if v < 100 else "" for v in c.datavalues]
+            else:
+                labels = [f"{v:.0f}" if v < 10 else "" for v in c.datavalues]
+            b.bar_label(c, labels=labels)
 
         rotation = 60 if len(qqv.index) < 10 else 90
         ax.set_xticks(ax.get_xticks(), ax.get_xticklabels(), rotation=rotation, ha="right")

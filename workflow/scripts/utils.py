@@ -1,6 +1,8 @@
 import os
 import yaml
 import pickle
+import gzip
+import csv
 import mygene
 import pandas as pd
 from pathlib import Path
@@ -46,27 +48,25 @@ def gmt2net(gmt_file) -> pd.DataFrame:
     return libnet.explode("target")
 
 
-def gmt2df(gmt_file) -> pd.DataFrame:
-    """Reads a GMT-like file into a df"""
+def gmt2df(gmt_file: str) -> pd.DataFrame:
+    """
+    Reads a GMT-like file into a df
+    """
     gene_sets = []
     with open(gmt_file) as file:
         for line in file:
             parts = line.strip().split("\t")
-            if len(parts) >= 4:
+            if len(parts) >= 3:
                 id = parts[0]
-                category = parts[1]
-                description = parts[2]
-                genes = parts[3:]
-                gene_sets.append({"ID": id, "Description": description, "Category": category, "Genes": genes})
+                description = parts[1]
+                genes = parts[2:]
+                gene_sets.append({"ID": id, "Description": description, "Genes": genes})
     return pd.DataFrame(gene_sets)
 
 
-def gmt2dict(file_path: str, gene_start=2) -> dict[str, list[str]]:
+def gmt2dict(file_path: str) -> dict[str, list[str]]:
     """
     Loads a GMT-like file into a dict: pathway -> list of genes
-    gene_start: col index of first gene in a row
-        use 2 if gmt contains description
-        use 3 if gmt contains subontology and description
     """
     pathways = {}
     with open(file_path, "r") as f:
@@ -74,7 +74,7 @@ def gmt2dict(file_path: str, gene_start=2) -> dict[str, list[str]]:
             parts = line.strip().split("\t")
             if len(parts) >= 3:
                 pathway_name = parts[0]
-                genes = parts[gene_start:]
+                genes = parts[2:]
                 pathways[pathway_name] = genes
     return pathways
 
@@ -153,3 +153,29 @@ def create_string_gmt(infile, outfile, orgid, species="", **kwargs):
     tab["category"] = tab["category"].replace(cat_dict)
 
     create_gmt_ensembleprot(tab, outfile, **kwargs)
+
+
+def parse_geo_series_matrix(series_matrix_file):
+    opener = gzip.open if str(series_matrix_file).endswith(".gz") else open
+
+    sample_data = {}
+
+    with opener(series_matrix_file, "rt", encoding="utf-8") as f:
+        reader = csv.reader(f, delimiter="\t", quotechar='"')
+
+        for i, row in enumerate(reader):
+            if not row:
+                continue
+
+            if row[0] == "!series_matrix_table_begin":
+                break
+
+            if row[0].startswith("!Sample_"):
+                field = row[0].replace("!Sample_", "")
+
+                # Data can have multiple fields with same name (e.g. Sample_characteristics)
+                if field in sample_data:
+                    sample_data[f"{field}_{i}"] = row[1:]
+                else:
+                    sample_data[field] = row[1:]
+    return pd.DataFrame(sample_data)

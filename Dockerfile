@@ -40,7 +40,8 @@ RUN R -q -e 'BiocManager::install(c( \
     "org.Hs.eg.db", \
     "org.Mm.eg.db", \
     "clusterProfiler", \
-    "recount3" \
+    "piano", \
+    "recount3", \
     "apeglm" \
     ), ask = FALSE, update = FALSE)' && \
     R -e "install.packages('pak')" && \
