@@ -36,16 +36,21 @@ def glasbey_palette():
         '#7f7f7f',
         '#bcbd22',
         '#17becf',
-        '#a6b2ff',
+        '#9a96ff',
         '#d7aa9e',
-        '#8e7500',
+        '#6d6d24',
         '#b20096',
-        '#8eba96',
+        '#61ce9e',
         '#00795d',
         '#6545ff',
         '#4dd728',
         '#ce7165',
         '#1ca6ff',
+        '#db39ff',
+        '#ae96ba',
+        '#b25d00',
+        '#ae924d',
+        '#a6bac6',
     ]
     return sns.color_palette(palette, len(palette))
 
@@ -308,7 +313,7 @@ def make_bar_plots(
         qqv = qqv.sort_values(by=qqv.columns[0], ascending=False)
 
         if ax == axes[nlib] and not hue_order:
-            hue_order = {qqv.index[i]: palette[i] for i in range(len(qqv))}
+            hue_order = {idx: palette[i % len(palette)] for i, idx in enumerate(qqv.index)} if palette else {}
 
         qqv["hue"] = qqv.index
         b = sns.barplot(
