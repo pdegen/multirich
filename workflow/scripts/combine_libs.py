@@ -12,7 +12,7 @@ from utils import pickler, gmt2df
 def create_summary_dict(
     savepath: str,
     libraries: Dict[str, str],
-    tools: List[str],
+    tools_dict: Dict[str, str],
     metrics: List[str],
     project_name: str,
     qval: float = 0.05,
@@ -25,7 +25,7 @@ def create_summary_dict(
         summary_df = pd.read_csv(f"{savepath}/syn.combined.{lib}.{project_name}.csv", index_col=0, header=[0, 1, 2])
         summary_df.sort_values(by=("Combined", "nan", "Combined FDR"))
         summary_dict[lib]["summary_df"] = summary_df
-        sig_dict = get_sig_dict(summary_df, tools, metrics, qval=qval, verbose=True)
+        sig_dict = get_sig_dict(summary_df, tools_dict, metrics, qval=qval, verbose=True)
         robustness_df = create_intersection_robustness_df(sig_dict)
         robustness_df = format_robustness_df(robustness_df, project_name, savepath, lib, libraries, summary_df)
         summary_dict[lib]["robustness_df"] = robustness_df
@@ -125,7 +125,6 @@ if __name__ == "__main__":
 
     libs = config.get("libraries", dict())
     tools_dict = config.get("tools_dict", dict())
-    tools = list(tools_dict.keys())
     metrics = config.get("metrics", [])
     if any([v != "ranked" for v in tools_dict.values()]):
         metrics += ["none"]
@@ -151,4 +150,4 @@ if __name__ == "__main__":
     #         case _:
     #             raise Exception(f"Organism not supported: {organismKEGG}")
 
-    create_summary_dict(savepath_combined, libs, tools, metrics, project_name, qval, save, go_sem_sim=go_sem_sim)
+    create_summary_dict(savepath_combined, libs, tools_dict, metrics, project_name, qval, save, go_sem_sim=go_sem_sim)

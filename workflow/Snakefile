@@ -12,6 +12,7 @@ import re
 # --------------------------------------------------
 
 METRICS = config["metrics"]
+METRICS_EXPANDED = METRICS + ["none"] # includes unranked methods
 LIBRARIES = config["libraries"]  # dict: libname -> path to gmt/tsv file
 LIBNAMES = list(LIBRARIES.keys())
 
@@ -287,9 +288,41 @@ rule run_piano:
             --geneSetStat "{params.method}"
         """
 
-rule run_camerapr:
+rule run_camera:
     input:
-        normcountsfile = NORM_COUNTS,
+        countsfile = COUNTS,
+        deafile = DESEQ2_OUTFILE,
+    output:
+        outfile=os.path.join(
+                SAVEPATH,
+                f"syn.camera.{{metric}}.{{libname}}.{PROJECT_NAME}.csv",
+            )
+    params:
+        library=lambda wc: LIBRARIES[wc.libname],
+        control_tag = CONTROL_TAG,
+        treat_tag = TREAT_TAG,
+    wildcard_constraints:
+        metric="|".join(map(re.escape, METRICS_EXPANDED)),
+        libname="|".join(map(re.escape, LIBNAMES)),
+    benchmark:
+        os.path.join(SAVEPATH, f"benchmarks/bench.camera.{{metric}}.{{libname}}.{PROJECT_NAME}.tsv")
+    shell:
+        r"""
+        echo "Running CAMERA: {wildcards}"
+
+        Rscript scripts/run_camera.R \
+            "{input.countsfile}" \
+            "{input.deafile}" \
+            "{wildcards.metric}" \
+            "{params.library}" \
+            "{output.outfile}" \
+            "{params.control_tag}" \
+            "{params.treat_tag}" \
+        """
+
+rule run_camera_pr:
+    input:
+        countsfile = COUNTS,
         deafile = DESEQ2_OUTFILE,
     output:
         outfile=os.path.join(
@@ -304,13 +337,13 @@ rule run_camerapr:
         metric="|".join(map(re.escape, METRICS)),
         libname="|".join(map(re.escape, LIBNAMES)),
     benchmark:
-        os.path.join(SAVEPATH, f"benchmarks/bench.camerapr.{{metric}}.{{libname}}.{PROJECT_NAME}.tsv")
+        os.path.join(SAVEPATH, f"benchmarks/bench.camera.{{metric}}.{{libname}}.{PROJECT_NAME}.tsv")
     shell:
         r"""
         echo "Running CAMERA preranked: {wildcards}"
 
-        Rscript scripts/run_camerapr.R \
-            "{input.normcountsfile}" \
+        Rscript scripts/run_camera.R \
+            "{input.countsfile}" \
             "{input.deafile}" \
             "{wildcards.metric}" \
             "{params.library}" \
@@ -318,6 +351,7 @@ rule run_camerapr:
             "{params.control_tag}" \
             "{params.treat_tag}" \
         """
+
 
 # String runs with a fixed set of libraries
 # Retruns one df with all libraries; we will split manually into GO, KEGG

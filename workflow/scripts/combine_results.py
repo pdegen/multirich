@@ -112,7 +112,10 @@ def main(savepath: str, output_files: List[str]) -> None:
     metrics = config.get("metrics", [])
     libraries = config.get("libraries", [])
     libnames = list(libraries.keys())
-    tools = list(config.get("tools_dict", dict()).keys())
+    tools_dict = config.get("tools_dict", dict())
+    tools = list(tools_dict.keys())
+    if any([v != "ranked" for v in tools_dict.values()]):
+        metrics += ["none"]
 
     input_files = []
 

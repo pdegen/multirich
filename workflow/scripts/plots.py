@@ -208,10 +208,17 @@ def plot_robustness_hist(
 
     ax.set(title=title, xlabel="Pipelines", ylabel="Terms")
     ax.set_xticks(range(1, max_robustness + 1))
+    if max_robustness > 15:
+        ax.set_xticklabels(
+            [1]
+            + [i if i % 5 == 0 and i < max_robustness - 5 else "" for i in range(2, max_robustness)]
+            + [max_robustness]
+        )
     ax.set_xlim(0.25, max_robustness + 0.75)
     if mark_robustness_thresh > 0:
         ax.axvline(mark_robustness_thresh + 0.5, ls="--", color="red")
 
+    ax.yaxis.set_major_locator(MaxNLocator(integer=True))
     if print_scores:
         robs, _ = np.histogram(robustness_df["Robustness"], bins=max_robustness, range=(1, max_robustness + 1))
         ax.annotate(
@@ -278,10 +285,11 @@ def make_bar_plots(
         xmax = max_robustness if max_robustness else robustness_df["Robustness"].max()
         ax.set_xticks(range(1, xmax + 1))
         if xmax > 15:
-            ax.set_xticklabels([1] + [i if i % 5 == 0 else "" for i in range(2, xmax)] + [xmax])
+            ax.set_xticklabels([1] + [i if i % 5 == 0 and i < xmax - 5 else "" for i in range(2, xmax)] + [xmax])
         ax.set_xlim(0.25, xmax + 0.75)
         if mark_robustness_thresh > 0:
             ax.axvline(mark_robustness_thresh + 0.5, ls="--", color="red")
+        ax.yaxis.set_major_locator(MaxNLocator(integer=True))
         # ax.grid(axis="x")
         if print_scores:
             robs, _ = np.histogram(robustness_df["Robustness"], bins=max_robustness, range=(1, max_robustness + 1))
@@ -327,13 +335,14 @@ def make_bar_plots(
             b.bar_label(c, labels=labels)
 
         rotation = 60 if len(qqv.index) < 10 else 90
-        ax.set_xticks(ax.get_xticks(), ax.get_xticklabels(), rotation=rotation, ha="right")
+        ax.set_xticks(ax.get_xticks(), ax.get_xticklabels(), rotation=rotation, ha="center")
         ax.set(title=lib, ylabel="Terms", xlabel=None)
 
         # apply offset transform to all x ticklabels.
-        offset = matplotlib.transforms.ScaledTranslation(12 / 72.0, 3 / 72.0, fig.dpi_scale_trans)
-        for label in ax.xaxis.get_majorticklabels():
-            label.set_transform(label.get_transform() + offset)
+        if rotation == 60:
+            offset = matplotlib.transforms.ScaledTranslation(12 / 72.0, 3 / 72.0, fig.dpi_scale_trans)
+            for label in ax.xaxis.get_majorticklabels():
+                label.set_transform(label.get_transform() + offset)
     for i in range(len(axes)):
         axes[i].annotate(
             chr(ord("A") + i),
@@ -358,13 +367,15 @@ def make_venn_plots(
     project_name: str,
     libraries: Dict,
     metrics: List,
-    tools: List,
+    tools_dict: Dict[str, str],
     pretty_print: Dict | None,
     qval=0.05,
     ext: str = "pdf",
 ):
     if pretty_print is None:
         pretty_print = {}
+    tools = list(tools_dict.keys())
+    ranked_tools = [t for t in tools if tools_dict[t] == "ranked"]
 
     if len(tools) == 1:
         save_empty(f"{figpath}/venn.methodcomp.{project_name}.{ext}", "")
@@ -375,10 +386,9 @@ def make_venn_plots(
 
         for i, lib in enumerate(libraries.keys()):
             summary_df = summary_dict[lib]["summary_df"]
-            sig_dict = get_sig_dict(summary_df, tools, metrics, qval=qval)
+            sig_dict = get_sig_dict(summary_df, tools_dict, metrics, qval=qval)
             for j, metric in enumerate(metrics):
-                print(tools, metric)
-                plot_venn(sig_dict, tools, metric, ax[i][j], pretty_print)
+                plot_venn(sig_dict, ranked_tools, metric, ax[i][j], pretty_print)
                 ax[i][j].set_title(f"{pretty_print[metric] if pretty_print else metric} ({lib})", fontweight="bold")
 
         fig.tight_layout()
@@ -388,13 +398,13 @@ def make_venn_plots(
         save_empty(f"{figpath}/venn.metriccomp.{project_name}.{ext}", "")
     else:
         fig, ax = plt.subplots(
-            len(libraries), len(tools), figsize=(len(tools) * 4, len(libraries.keys()) * 4), squeeze=False
+            len(libraries), len(ranked_tools), figsize=(len(ranked_tools) * 4, len(libraries.keys()) * 4), squeeze=False
         )
 
         for i, lib in enumerate(libraries.keys()):
             summary_df = summary_dict[lib]["summary_df"]
-            sig_dict = get_sig_dict(summary_df, tools, metrics, qval=0.05)
-            for j, tool in enumerate(tools):
+            sig_dict = get_sig_dict(summary_df, tools_dict, metrics, qval=0.05)
+            for j, tool in enumerate(ranked_tools):
                 plot_venn(sig_dict, tool, metrics, ax[i][j], pretty_print)
                 ax[i][j].set_title(f"{pretty_print[tool] if pretty_print else tool} ({lib})", fontweight="bold")
 
@@ -656,12 +666,15 @@ if __name__ == "__main__":
         config = yaml.safe_load(stream)
 
     libraries = config.get("libraries", dict())
-    tools = list(config.get("tools_dict", {}).keys())
+    tools_dict = config.get("tools_dict", {})
+    tools = list(tools_dict.keys())
     metrics = config.get("metrics", [])
     pretty_print = config.get("pretty_print", {})
     project_name = config.get("project_name")
     qval = config.get("qval")
-    max_robustness = len(metrics) * len(tools)
+    max_robustness = len(metrics) * len([t for t in tools if tools_dict[t] == "ranked"]) + len(
+        [t for t in tools if tools_dict[t] == "unranked"]
+    )
     robustness_cutoff = config.get("robustness_cutoff_lollipop")
     x_val = config.get("x_val_lollipop")
     figpath = os.path.join(savepath, "figures")
@@ -687,7 +700,7 @@ if __name__ == "__main__":
             ext=ext,
         )
         make_venn_plots(
-            summary_dict, figpath, project_name, libraries, metrics, tools, pretty_print, qval=qval, ext=ext
+            summary_dict, figpath, project_name, libraries, metrics, tools_dict, pretty_print, qval=qval, ext=ext
         )
         # make_upset_plots(summary_dict, libraries, figpath, project_name, pretty_print, ext=ext)
         make_lollipop_plots(

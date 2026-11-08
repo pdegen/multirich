@@ -4,16 +4,20 @@ from typing import List, Dict, Set, Any, DefaultDict
 
 
 def get_sig_dict(
-    summary_df: pd.DataFrame, tools: List[str], metrics: List[str], qval: float, verbose: bool = False
+    summary_df: pd.DataFrame, tools_dict: Dict[str, str], metrics: List[str], qval: float, verbose: bool = False
 ) -> Dict[Any, Any]:
 
-    sig_dict: Dict = {t: {m: set() for m in metrics} for t in tools}
+    sig_dict: Dict = {t: {m: set() for m in metrics} for t in tools_dict}
 
     summary_df.index = summary_df.index.astype(str)
     summary_df["nan", "nan", "Description"] = summary_df["nan", "nan", "Description"].astype(str)
 
-    for tool in tools:
+    for tool in tools_dict.keys():
         for metric in metrics:
+            if (tools_dict[tool] == "unranked" and metric != "none") or (
+                (tools_dict[tool] != "unranked" and metric == "none")
+            ):
+                continue
             terms = summary_df[tool, metric, "p.adj"].dropna()  # TO DO: qval p.adj
             direction = summary_df[tool, metric, "Direction"].dropna()
 
