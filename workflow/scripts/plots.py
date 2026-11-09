@@ -285,7 +285,7 @@ def make_bar_plots(
         xmax = max_robustness if max_robustness else robustness_df["Robustness"].max()
         ax.set_xticks(range(1, xmax + 1))
         if xmax > 15:
-            ax.set_xticklabels([1] + [i if i % 5 == 0 and i < xmax - 5 else "" for i in range(2, xmax)] + [xmax])
+            ax.set_xticklabels([1] + [i if i % 5 == 0 and i < xmax - 4 else "" for i in range(2, xmax)] + [xmax])
         ax.set_xlim(0.25, xmax + 0.75)
         if mark_robustness_thresh > 0:
             ax.axvline(mark_robustness_thresh + 0.5, ls="--", color="red")
@@ -375,7 +375,7 @@ def make_venn_plots(
     if pretty_print is None:
         pretty_print = {}
     tools = list(tools_dict.keys())
-    ranked_tools = [t for t in tools if tools_dict[t] == "ranked"]
+    ranked_tools = [t for t in tools if tools_dict[t]["is_ranked"]]
 
     if len(tools) == 1:
         save_empty(f"{figpath}/venn.methodcomp.{project_name}.{ext}", "")
@@ -672,8 +672,8 @@ if __name__ == "__main__":
     pretty_print = config.get("pretty_print", {})
     project_name = config.get("project_name")
     qval = config.get("qval")
-    max_robustness = len(metrics) * len([t for t in tools if tools_dict[t] == "ranked"]) + len(
-        [t for t in tools if tools_dict[t] == "unranked"]
+    max_robustness = len(metrics) * len([t for t in tools if tools_dict[t]["is_ranked"]]) + len(
+        [t for t in tools if not tools_dict[t]["is_ranked"]]
     )
     robustness_cutoff = config.get("robustness_cutoff_lollipop")
     x_val = config.get("x_val_lollipop")

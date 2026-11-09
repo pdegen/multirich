@@ -1,7 +1,6 @@
 # scripts/combine_results.py
 
 import os
-import shutil
 import sys
 import argparse
 import glob
@@ -105,8 +104,6 @@ def format_table(tab: pd.DataFrame, tool: str, metric: str) -> pd.DataFrame:
 def main(savepath: str, output_files: List[str]) -> None:
     # Get latest config file
     config_file = os.path.join(savepath, "config.yaml")
-    orig_config_file = os.path.join("../config", "config.yaml")
-    shutil.copy(orig_config_file, config_file)
     config = load_config(config_file)
 
     metrics = config.get("metrics", [])
@@ -114,7 +111,7 @@ def main(savepath: str, output_files: List[str]) -> None:
     libnames = list(libraries.keys())
     tools_dict = config.get("tools_dict", dict())
     tools = list(tools_dict.keys())
-    if any([v != "ranked" for v in tools_dict.values()]):
+    if any([not v["is_ranked"] for v in tools_dict.values()]):
         metrics += ["none"]
 
     input_files = []

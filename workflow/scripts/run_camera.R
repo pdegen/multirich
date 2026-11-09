@@ -37,14 +37,14 @@ run_camera_voom <- function(counts_file, deafile, metric, gmtfile, outfile, cont
     suppressPackageStartupMessages(library(edgeR))
 
     dea <- read.csv(deafile, row.names=1)
-    counts <- read.csv(counts_file, row.names=1)
 
     print(paste("Removing", sum(duplicated(dea$SYMBOL)), "duplicate genes"))
     dea <- dea[!duplicated(dea$SYMBOL), ]
-    counts <- counts[row.names(dea), ]
 
     index <- gmt2index(gmtfile, identifiers=dea$SYMBOL, gsSizeLim=gsSizeLim)
 
+    counts <- read.csv(counts_file, row.names=1)
+    counts <- counts[row.names(dea), ]
     counts_design <- get_counts_design(counts, control_tag, treat_tag)
     counts <- counts_design$counts
     design <- counts_design$design
@@ -59,37 +59,33 @@ run_camera_voom <- function(counts_file, deafile, metric, gmtfile, outfile, cont
 
     # LogCPM transformation + precision weights
     v <- voom(dge, design, plot = FALSE)
+    rho <- interGeneCorrelation(v$E, design)$correlation
+    print(paste("Mean inter-gene correlation:", round(rho, 5)))
 
-    camera_results <- limma::camera(
-        v,
-        index = index,
-        design = design,
-        contrast = 2,
-        #inter.gene.cor = NA # estimating from data: very conservative, no hits. use default 0.01
-    )
-
-    # If metric != "none", save preranked camera, else save camera
-    if (metric != "none") {
-        # Use pre-ranked camera with estimated gene correlations
-        # rho <- camera_results$Correlation
-        # rho <- setNames(camera_results$Correlation, rownames(camera_results))
-        # rho <- rho[names(index)]
-        # stopifnot(!anyNA(rho))
-
+    if (metric == "none") {
+        camera_results <- limma::camera(
+            v,
+            index = index,
+            design = design,
+            contrast = 2,
+            inter.gene.cor = rho # NA will estimate for each gene set: very conservative, no hits. use default 0.1 or estimate from interGeneCorrelation
+        )
+    } else {
         stat <- setNames(dea[[metric]], dea$SYMBOL)
-
         camera_results <- limma::cameraPR(
             statistic = stat,
             index = index,
             use.ranks = FALSE,
-            #inter.gene.cor = rho
+            inter.gene.cor = rho
         )
     }
 
     camera_results <- camera_results |> dplyr::mutate(score = ifelse(Direction == "Up", -1, 1) * log10(PValue)) |> dplyr::rename(p.adj = FDR)
     camera_results$PValue <- NULL
     camera_results$Direction <- NULL
-    write.csv(camera_results, outfile, row.names=TRUE)
+    camera_results$inter.gene.cor <- ""
+    camera_results$inter.gene.cor[1] <- as.character(rho) # save mean corr once to save disk space
+    write.csv(camera_results, outfile, row.names=TRUE, na="")
 }
 
 # Not used
@@ -166,13 +162,13 @@ if (!interactive()) {
         stop("Usage: Rscript run_camera.R <counts file> <deseq2_file> <metric> <gmtfile> <outfile> [--qval]")
     }
 
-    counts_file <- args[1]
+    counts_file <- args[1] # TO DO: make optional
     deafile     <- args[2]
     metric      <- args[3]
     gmtfile     <- args[4]
     outfile     <- args[5]
-    control_tag <- args[6]
-    treat_tag   <- args[7]
+    control_tag <- args[6] # TO DO: make optional
+    treat_tag   <- args[7] # TO DO: make optional
     minsize     <- opt$options$minsize
     maxsize     <- opt$options$maxsize
 

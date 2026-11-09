@@ -6,6 +6,8 @@ configfile: "../config/config.yaml"
 
 import os
 import re
+import shutil
+from pathlib import Path
 
 # --------------------------------------------------
 # Settings
@@ -18,7 +20,7 @@ LIBNAMES = list(LIBRARIES.keys())
 
 for libname, lib in LIBRARIES.items():
     if not os.path.isfile(lib):
-        newlib = os.path.join("../resources/Ontologies", lib)
+        newlib = Path("../resources/Ontologies", lib)
         if not os.path.isfile(newlib):
             raise Exception(f"Lib not found: {newlib}")
         else:
@@ -49,44 +51,51 @@ CONTROL_TAG = config["control_tag"]
 TREAT_TAG = config["treat_tag"]
 
 # --------------------------------------------------
+# Copy config file to results folder
+# --------------------------------------------------
+
+CONFIGFILE = Path("../config/config.yaml")
+shutil.copy(CONFIGFILE, Path(SAVEPATH, "config.yaml"))
+
+# --------------------------------------------------
 # Targets
 # --------------------------------------------------
 
-GENE_CONVERTER = os.path.join(SAVEPATH, "conv.csv")
-DESEQ2_OUTFILE = os.path.join(SAVEPATH, "deseq2.csv")
+GENE_CONVERTER = Path(SAVEPATH, "conv.csv")
+DESEQ2_OUTFILE = Path(SAVEPATH, "deseq2.csv")
 NORM_COUNTS = COUNTS.replace(".csv", ".norm.csv").replace(".tsv", ".norm.csv")
 
-DECOUPLER_OUTPUT = os.path.join(
+DECOUPLER_OUTPUT = Path(
     SAVEPATH,
     f"syn.dc_{{dc_method}}.{{metric}}.{{libname}}.{PROJECT_NAME}.csv",
 )
 
-PIANO_OUTPUT = os.path.join(
+PIANO_OUTPUT = Path(
     SAVEPATH,
     f"syn.piano_{{piano_method}}.{{metric}}.{{libname}}.{PROJECT_NAME}.csv",
 )
 
 enrichment_outputs = (
-    os.path.join(SAVEPATH, f"syn.{{tool}}.{{metric}}.{{libname}}.{PROJECT_NAME}.csv")
+    Path(SAVEPATH, f"syn.{{tool}}.{{metric}}.{{libname}}.{PROJECT_NAME}.csv")
 )
 combined_configurations_output = (
-    os.path.join(SAVEPATH, f"combined/syn.combined.{{libname}}.{PROJECT_NAME}.csv")
+    Path(SAVEPATH, f"combined/syn.combined.{{libname}}.{PROJECT_NAME}.csv")
 )
 robustness_output = (
-    os.path.join(SAVEPATH, f"combined/syn.robustness.{{libname}}.{PROJECT_NAME}.csv")
+    Path(SAVEPATH, f"combined/syn.robustness.{{libname}}.{PROJECT_NAME}.csv")
 )
 summary_dict_output = (
-    os.path.join(SAVEPATH, f"combined/syn.summary_dict.{PROJECT_NAME}.txt")
+    Path(SAVEPATH, f"combined/syn.summary_dict.{PROJECT_NAME}.txt")
 )
 summary_stats_output = (
-    os.path.join(SAVEPATH, f"combined/syn.sumstats.{PROJECT_NAME}.csv")
+    Path(SAVEPATH, f"combined/syn.sumstats.{PROJECT_NAME}.csv")
 )
 all_intermediate_outputs = [
     output
     for tool in TOOLS
     for output in expand(
         enrichment_outputs,
-        metric=METRICS if TOOLS_DICT[tool] == "ranked" else ["none"],
+        metric=METRICS if TOOLS_DICT[tool]["is_ranked"] else ["none"],
         libname=LIBNAMES,
         tool=[tool],
     )
@@ -99,17 +108,17 @@ final_robustness_outputs = expand(robustness_output, libname=LIBNAMES)
 
 if config["make_figs"]:
     lollipop_plots = (
-        os.path.join(SAVEPATH, f"figures/lollipop.{{libname}}.{PROJECT_NAME}.{{ext}}")
+        Path(SAVEPATH, f"figures/lollipop.{{libname}}.{PROJECT_NAME}.{{ext}}")
     )
-    bar_plots = os.path.join(SAVEPATH, f"figures/bars.{PROJECT_NAME}.{{ext}}")
+    bar_plots = Path(SAVEPATH, f"figures/bars.{PROJECT_NAME}.{{ext}}")
     upset_plots = (
-        os.path.join(SAVEPATH, f"figures/upset.{{libname}}.{PROJECT_NAME}.{{ext}}")
+        Path(SAVEPATH, f"figures/upset.{{libname}}.{PROJECT_NAME}.{{ext}}")
     )
     venn_metric = (
-        os.path.join(SAVEPATH, f"figures/venn.metriccomp.{PROJECT_NAME}.{{ext}}")
+        Path(SAVEPATH, f"figures/venn.metriccomp.{PROJECT_NAME}.{{ext}}")
     )
     venn_method = (
-        os.path.join(SAVEPATH, f"figures/venn.methodcomp.{PROJECT_NAME}.{{ext}}")
+        Path(SAVEPATH, f"figures/venn.methodcomp.{PROJECT_NAME}.{{ext}}")
     )
 
     all_bars = expand(bar_plots, ext=FIG_FORMATS)
@@ -197,7 +206,7 @@ rule run_decoupler:
         metric="|".join(map(re.escape, METRICS)),
         libname="|".join(map(re.escape, LIBNAMES)),
     benchmark:
-        os.path.join(SAVEPATH, f"benchmarks/bench.dc_{{dc_method}}.{{metric}}.{{libname}}.{PROJECT_NAME}.tsv")
+        Path(SAVEPATH, f"benchmarks/bench.dc_{{dc_method}}.{{metric}}.{{libname}}.{PROJECT_NAME}.tsv")
     shell:
         r"""
         echo "Running decoupler: {wildcards}"
@@ -214,7 +223,7 @@ rule run_cerno:
     input:
         infile=DESEQ2_OUTFILE,
     output:
-        outfile=os.path.join(
+        outfile=Path(
                 SAVEPATH,
                 f"syn.cerno.{{metric}}.{{libname}}.{PROJECT_NAME}.csv",
             )
@@ -239,7 +248,7 @@ rule run_plage:
         countfile=NORM_COUNTS,
         gene_converter = GENE_CONVERTER,
     output:
-        outfile=os.path.join(
+        outfile=Path(
                 SAVEPATH,
                 f"syn.plage.none.{{libname}}.{PROJECT_NAME}.csv",
             )
@@ -275,7 +284,7 @@ rule run_piano:
         metric="|".join(map(re.escape, METRICS)),
         libname="|".join(map(re.escape, LIBNAMES)),
     benchmark:
-        os.path.join(SAVEPATH, f"benchmarks/bench.piano_{{piano_method}}.{{metric}}.{{libname}}.{PROJECT_NAME}.tsv")
+        Path(SAVEPATH, f"benchmarks/bench.piano_{{piano_method}}.{{metric}}.{{libname}}.{PROJECT_NAME}.tsv")
     shell:
         r"""
         echo "Running Piano: {wildcards}"
@@ -293,7 +302,7 @@ rule run_camera:
         countsfile = COUNTS,
         deafile = DESEQ2_OUTFILE,
     output:
-        outfile=os.path.join(
+        outfile=Path(
                 SAVEPATH,
                 f"syn.camera.{{metric}}.{{libname}}.{PROJECT_NAME}.csv",
             )
@@ -305,7 +314,7 @@ rule run_camera:
         metric="|".join(map(re.escape, METRICS_EXPANDED)),
         libname="|".join(map(re.escape, LIBNAMES)),
     benchmark:
-        os.path.join(SAVEPATH, f"benchmarks/bench.camera.{{metric}}.{{libname}}.{PROJECT_NAME}.tsv")
+        Path(SAVEPATH, f"benchmarks/bench.camera.{{metric}}.{{libname}}.{PROJECT_NAME}.tsv")
     shell:
         r"""
         echo "Running CAMERA: {wildcards}"
@@ -325,7 +334,7 @@ rule run_camera_pr:
         countsfile = COUNTS,
         deafile = DESEQ2_OUTFILE,
     output:
-        outfile=os.path.join(
+        outfile=Path(
                 SAVEPATH,
                 f"syn.cameraPR.{{metric}}.{{libname}}.{PROJECT_NAME}.csv",
             )
@@ -337,7 +346,7 @@ rule run_camera_pr:
         metric="|".join(map(re.escape, METRICS)),
         libname="|".join(map(re.escape, LIBNAMES)),
     benchmark:
-        os.path.join(SAVEPATH, f"benchmarks/bench.camera.{{metric}}.{{libname}}.{PROJECT_NAME}.tsv")
+        Path(SAVEPATH, f"benchmarks/bench.camera.{{metric}}.{{libname}}.{PROJECT_NAME}.tsv")
     shell:
         r"""
         echo "Running CAMERA preranked: {wildcards}"
@@ -363,7 +372,7 @@ rule run_camera_pr:
 #         f"{SAVEPATH}/syn.string.{{metric}}.GO.{PROJECT_NAME}.csv" if ( "string" in TOOLS and "GO" libname=LIBNAMES ) else [],
 #         f"{SAVEPATH}/syn.string.{{metric}}.KEGG.{PROJECT_NAME}.csv" if ( "string" in TOOLS and "KEGG" libname=LIBNAMES ) else [],
 #     params:
-#         outfile_no_lib = lambda wildcards: os.path.join(SAVEPATH, f"syn.string.{wildcards.metric}._PLACEHOLDER_.{PROJECT_NAME}.csv",
+#         outfile_no_lib = lambda wildcards: Path(SAVEPATH, f"syn.string.{wildcards.metric}._PLACEHOLDER_.{PROJECT_NAME}.csv",
 #         string_api_key = config["string_api_key"],
 #         keytpye = KEYTYPE,
 #         organism = ORGANISM,

@@ -126,7 +126,7 @@ if __name__ == "__main__":
     libs = config.get("libraries", dict())
     tools_dict = config.get("tools_dict", dict())
     metrics = config.get("metrics", [])
-    if any([v != "ranked" for v in tools_dict.values()]):
+    if any([not v["is_ranked"] for v in tools_dict.values()]):
         metrics += ["none"]
     project_name = config.get("project_name")
     qval = config.get("qval")
