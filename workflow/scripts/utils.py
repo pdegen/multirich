@@ -3,6 +3,7 @@ import yaml
 import pickle
 import gzip
 import csv
+import logging
 import mygene
 import pandas as pd
 from pathlib import Path
@@ -10,6 +11,39 @@ from typing import Dict, Any
 
 from memory_profiler import memory_usage
 from functools import wraps
+from pathlib import Path
+
+
+def setup_logger(savepath: str, name: str, overwrite: bool = True) -> logging.Logger:
+    logpath = Path(savepath, "log")
+    Path(logpath).mkdir(parents=True, exist_ok=True)
+
+    logger = logging.getLogger(name)
+    logger.setLevel(logging.DEBUG)
+
+    # Avoid duplicate handlers if called multiple times
+    if logger.handlers:
+        return logger
+
+    formatter = logging.Formatter(fmt="%(asctime)s | %(levelname)-8s | %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
+
+    logfile = Path(logpath / f"log.{name}.txt")
+
+    if overwrite and logfile.exists():
+        logfile.unlink()
+
+    file_handler = logging.FileHandler(logfile, mode="a")
+    file_handler.setLevel(logging.DEBUG)
+    file_handler.setFormatter(formatter)
+
+    console_handler = logging.StreamHandler()
+    console_handler.setLevel(logging.INFO)
+    console_handler.setFormatter(formatter)
+
+    logger.addHandler(file_handler)
+    logger.addHandler(console_handler)
+
+    return logger
 
 
 def profile_peak_memory(func):

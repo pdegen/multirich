@@ -9,6 +9,13 @@ import re
 import shutil
 from pathlib import Path
 
+# currently unused
+# import hashlib
+# def get_analysis_seed(master_seed, analysis_id):
+#     key = f"{master_seed}:{analysis_id}"
+#     digest = hashlib.sha256(key.encode()).digest()
+#     return int.from_bytes(digest[:4], "big")
+
 # --------------------------------------------------
 # Settings
 # --------------------------------------------------
@@ -55,6 +62,8 @@ TREAT_TAG = config["treat_tag"]
 # --------------------------------------------------
 
 CONFIGFILE = Path("../config/config.yaml")
+if not Path(SAVEPATH).exists():
+    Path(SAVEPATH).mkdir(parents=True, exist_ok=True)
 shutil.copy(CONFIGFILE, Path(SAVEPATH, "config.yaml"))
 
 # --------------------------------------------------

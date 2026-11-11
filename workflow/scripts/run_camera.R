@@ -33,12 +33,14 @@ gmt2index <- function(gmtfile, identifiers, gsSizeLim=c(10,500)) {
     ]
 }
 
-run_camera_voom <- function(counts_file, deafile, metric, gmtfile, outfile, control_tag, terat_tag, gsSizeLim=c(10,500)) {
+run_camera_voom <- function(counts_file, deafile, metric, gmtfile, outfile, control_tag, treat_tag, gsSizeLim=c(10,500)) {
+
+    futile.logger::flog.info(paste("Starting camera", metric), name=logname)
     suppressPackageStartupMessages(library(edgeR))
 
     dea <- read.csv(deafile, row.names=1)
 
-    print(paste("Removing", sum(duplicated(dea$SYMBOL)), "duplicate genes"))
+    futile.logger::flog.info(paste("Removing", sum(duplicated(dea$SYMBOL)), "duplicate genes"), name=logname)
     dea <- dea[!duplicated(dea$SYMBOL), ]
 
     index <- gmt2index(gmtfile, identifiers=dea$SYMBOL, gsSizeLim=gsSizeLim)
@@ -60,7 +62,7 @@ run_camera_voom <- function(counts_file, deafile, metric, gmtfile, outfile, cont
     # LogCPM transformation + precision weights
     v <- voom(dge, design, plot = FALSE)
     rho <- interGeneCorrelation(v$E, design)$correlation
-    print(paste("Mean inter-gene correlation:", round(rho, 5)))
+    futile.logger::flog.info(paste("Mean inter-gene correlation:", round(rho, 5)), name=logname)
 
     if (metric == "none") {
         camera_results <- limma::camera(
@@ -86,53 +88,7 @@ run_camera_voom <- function(counts_file, deafile, metric, gmtfile, outfile, cont
     camera_results$inter.gene.cor <- ""
     camera_results$inter.gene.cor[1] <- as.character(rho) # save mean corr once to save disk space
     write.csv(camera_results, outfile, row.names=TRUE, na="")
-}
-
-# Not used
-run_camera_deseq2 <- function(norm_counts_file, deafile, metric, gmtfile, outfile, control_tag, terat_tag, gsSizeLim=c(10,500)) {
-
-    dea <- read.csv(deafile, row.names=1)
-    norm_counts <- read.csv(norm_counts_file, row.names=1)
-
-    print(paste("Removing", sum(duplicated(dea$SYMBOL)), "duplicate genes"))
-    dea <- dea[!duplicated(dea$SYMBOL), ]
-    norm_counts <- norm_counts[row.names(dea), ]
-
-    stat <- setNames(dea[[metric]], dea$SYMBOL)
-    index <- gmt2index(gmtfile, identifiers=names(stat), gsSizeLim=gsSizeLim)
-
-    normcounts_design <- get_counts_design(norm_counts, control_tag, treat_tag)
-    norm_counts <- normcounts_design$counts
-    design <- normcounts_design$design
-
-    log_expr <- log2(norm_counts + 1)
-
-    # Estimate gene correlation using non-preranked camera
-    camera_results <- limma::camera(
-        y = log_expr,
-        index = index,
-        design = design,
-        contrast = 2,
-        inter.gene.cor = NA
-    )
-
-    rho <- camera_results$Correlation
-
-    # Use pre-ranked camera with estimated gene correlations
-    rho <- setNames(camera_results$Correlation, rownames(camera_results))
-    rho <- rho[names(index)]
-    stopifnot(!anyNA(rho))
-
-    camera_results <- limma::cameraPR(
-        statistic = stat,
-        index = index,
-        use.ranks = FALSE,
-        inter.gene.cor = rho
-    )
-    camera_results <- camera_results |> dplyr::mutate(score = ifelse(Direction == "Up", -1, 1) * log10(PValue)) |> dplyr::rename(p.adj = FDR)
-    camera_results$PValue <- NULL
-    camera_results$Direction <- NULL
-    write.csv(camera_results, outfile, row.names=TRUE)
+    futile.logger::flog.info("Done", name=logname)
 }
 
 if (!interactive()) {
@@ -172,5 +128,8 @@ if (!interactive()) {
     minsize     <- opt$options$minsize
     maxsize     <- opt$options$maxsize
 
-    run_camera_voom(counts_file, deafile, metric, gmtfile, outfile, control_tag, terat_tag, gsSizeLim=c(minsize, maxsize))
+    logname <- substr(tools::file_path_sans_ext(basename(outfile)), 5, nchar(tools::file_path_sans_ext(basename(outfile))))
+    setup_logger(savepath = dirname(outfile), name=logname)
+
+    run_camera_voom(counts_file, deafile, metric, gmtfile, outfile, control_tag, treat_tag, gsSizeLim=c(minsize, maxsize))
 }

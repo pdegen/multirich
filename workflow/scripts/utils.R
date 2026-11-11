@@ -49,3 +49,32 @@ get_counts_design <- function(counts, control_tag, treat_tag) {
 
     list(counts=counts, design=model.matrix(~ condition, data = sample_info))
 }
+
+setup_logger <- function(savepath, name, overwrite=TRUE) {
+
+    logpath <- file.path(savepath, "log")
+    dir.create(logpath, recursive = TRUE, showWarnings = FALSE)
+
+    logfile <- file.path(logpath, paste0("log.", name, ".txt"))
+
+    if (overwrite & file.exists(logfile)) {
+        file.remove(logfile)
+    }
+
+    futile.logger::flog.appender(
+        futile.logger::appender.file(logfile),
+        name = name
+    )
+
+    futile.logger::flog.layout(
+        futile.logger::layout.format(
+            "~t | ~l | ~m"
+        ),
+        name = name
+    )
+
+    futile.logger::flog.threshold(
+        futile.logger::DEBUG,
+        name = name
+    )
+}
