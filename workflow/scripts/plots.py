@@ -145,7 +145,7 @@ def plot_venn(sig_dict, tools, metrics, ax=None, pretty_print=None):
         return fig
 
 
-def plot_nterms_bars(summary_dict, lib, ax, qval=0.05, pretty_print=None, title=None, **kwargs):
+def plot_nterms_bars(summary_dict, lib, ax, qval=0.05, pretty_print=None, title=None, print_label=False, **kwargs):
     summary_df = summary_dict[lib]["summary_df"]
     qv = summary_df.drop(["Combined", "nan"], axis=1, level=0)
     qv = qv.xs("p.adj", level=2, axis=1)
@@ -164,12 +164,13 @@ def plot_nterms_bars(summary_dict, lib, ax, qval=0.05, pretty_print=None, title=
 
     b = sns.barplot(data=qqv, x=qqv.index, y=qqv.iloc[:, 0], ax=ax, alpha=1, hue="hue", **kwargs)
 
-    for c in b.containers:
-        if len(b.containers) <= 15:
-            labels = [f"{v:.0f}" if v < 100 else "" for v in c.datavalues]
-        else:
-            labels = [f"{v:.0f}" if v < 10 else "" for v in c.datavalues]
-        b.bar_label(c, labels=labels)
+    if print_label:
+        for c in b.containers:
+            if len(b.containers) <= 15:
+                labels = [f"{v:.0f}" if v < 100 else "" for v in c.datavalues]
+            else:
+                labels = [f"{v:.0f}" if v < 10 else "" for v in c.datavalues]
+            b.bar_label(c, labels=labels)
 
     rotation = 60 if len(qqv.index) < 10 else 90
     ax.set_xticks(ax.get_xticks(), ax.get_xticklabels(), rotation=rotation, ha="right" if rotation == 60 else "center")
@@ -186,6 +187,7 @@ def plot_robustness_hist(
     ax=None,
     title="",
     print_scores=True,
+    print_labels=False,
 ):
 
     sns.set_theme(font_scale=1.2)
@@ -200,25 +202,26 @@ def plot_robustness_hist(
     robustness_df = summary_dict[lib]["robustness_df"]
     h = sns.histplot(robustness_df["Robustness"], bins=max_robustness, discrete=True, ax=ax, alpha=1, color=color)
     # h.bar_label(h.containers[0])
-    if len(h.containers[0].datavalues) <= 15:
-        labels = [f"{v:.0f}" if v < 100 else "" for v in h.containers[0].datavalues]
-    else:
-        labels = [f"{v:.0f}" if v < 10 else "" for v in h.containers[0].datavalues]
-    h.bar_label(h.containers[0], labels=labels)
+    if print_labels:
+        if len(h.containers[0].datavalues) <= 15:
+            labels = [f"{v:.0f}" if v < 100 else "" for v in h.containers[0].datavalues]
+        else:
+            labels = [f"{v:.0f}" if v < 10 else "" for v in h.containers[0].datavalues]
+        h.bar_label(h.containers[0], labels=labels)
 
     ax.set(title=title, xlabel="Pipelines", ylabel="Terms")
     ax.set_xticks(range(1, max_robustness + 1))
     if max_robustness > 15:
         ax.set_xticklabels(
             [1]
-            + [i if i % 5 == 0 and i < max_robustness - 5 else "" for i in range(2, max_robustness)]
+            + [i if i % 5 == 0 and i < max_robustness - 4 else "" for i in range(2, max_robustness)]
             + [max_robustness]
         )
     ax.set_xlim(0.25, max_robustness + 0.75)
     if mark_robustness_thresh > 0:
         ax.axvline(mark_robustness_thresh + 0.5, ls="--", color="red")
 
-    ax.yaxis.set_major_locator(MaxNLocator(integer=True))
+    ax.yaxis.set_major_locator(MaxNLocator(nbins=7, integer=True))
     if print_scores:
         robs, _ = np.histogram(robustness_df["Robustness"], bins=max_robustness, range=(1, max_robustness + 1))
         ax.annotate(
@@ -248,6 +251,7 @@ def make_bar_plots(
     mark_robustness_thresh: int = 0,
     print_scores: bool = True,
     hue_order: list[str] = None,
+    print_labels: bool = False,
 ):
     sns.set_theme(font_scale=1.2)
     if palette is None:
@@ -276,11 +280,12 @@ def make_bar_plots(
             color=npg_palette()[3],
         )
         # h.bar_label(h.containers[0])
-        if len(h.containers[0].datavalues) <= 15:
-            labels = [f"{v:.0f}" if v < 100 else "" for v in h.containers[0].datavalues]
-        else:
-            labels = [f"{v:.0f}" if v < 10 else "" for v in h.containers[0].datavalues]
-        h.bar_label(h.containers[0], labels=labels)
+        if print_labels:
+            if len(h.containers[0].datavalues) <= 15:
+                labels = [f"{v:.0f}" if v < 100 else "" for v in h.containers[0].datavalues]
+            else:
+                labels = [f"{v:.0f}" if v < 10 else "" for v in h.containers[0].datavalues]
+            h.bar_label(h.containers[0], labels=labels)
         ax.set(title=lib, xlabel="Robustness", ylabel="Terms")
         xmax = max_robustness if max_robustness else robustness_df["Robustness"].max()
         ax.set_xticks(range(1, xmax + 1))

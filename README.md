@@ -5,4 +5,10 @@ To do...
 ## Input
 
 - gmt file: ID, optional description, genes starting from third column
-- dea file: Table with ranking metrics
+- counts file: csv or tsv
+
+## Output
+
+- dea file: table with ranking metrics
+- enrichment files
+- summary files

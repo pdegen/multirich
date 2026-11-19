@@ -45,7 +45,11 @@ run_camera_voom <- function(counts_file, deafile, metric, gmtfile, outfile, cont
 
     index <- gmt2index(gmtfile, identifiers=dea$SYMBOL, gsSizeLim=gsSizeLim)
 
-    counts <- read.csv(counts_file, row.names=1)
+    if (grepl("\\.tsv$", counts_file, ignore.case = TRUE)) {
+        counts <- read.delim(counts_file, row.names = 1)
+    } else {
+        counts <- read.csv(counts_file, row.names = 1)
+    }
     counts <- counts[row.names(dea), ]
     counts_design <- get_counts_design(counts, control_tag, treat_tag)
     counts <- counts_design$counts
@@ -118,13 +122,13 @@ if (!interactive()) {
         stop("Usage: Rscript run_camera.R <counts file> <deseq2_file> <metric> <gmtfile> <outfile> [--qval]")
     }
 
-    counts_file <- args[1] # TO DO: make optional
+    counts_file <- args[1]
     deafile     <- args[2]
     metric      <- args[3]
     gmtfile     <- args[4]
     outfile     <- args[5]
-    control_tag <- args[6] # TO DO: make optional
-    treat_tag   <- args[7] # TO DO: make optional
+    control_tag <- args[6]
+    treat_tag   <- args[7]
     minsize     <- opt$options$minsize
     maxsize     <- opt$options$maxsize
 

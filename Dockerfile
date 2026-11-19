@@ -15,7 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install uv
-COPY --from=ghcr.io/astral-sh/uv: 0.13.5 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.5 /uv /uvx /bin/
 
 # Create isolated Python environment
 RUN uv venv /opt/venv
@@ -42,17 +42,18 @@ RUN R -q -e 'BiocManager::install(c( \
     "clusterProfiler", \
     "piano", \
     "recount3", \
-    "apeglm" \
+    "apeglm", \
+    "GoSemSim" \
     ), ask = FALSE, update = FALSE)' && \
     R -e "install.packages('pak')" && \
-    R -e "pak::pak('IRkernel', 'optparse')" && \
+    R -e "pak::pak(c('IRkernel', 'optparse', 'ordinal', 'irr', 'car', 'tmod'))" && \
     R -e "IRkernel::installspec(user = FALSE)"
 
 # Verify R packages are available
 RUN R -q -e 'stopifnot(all(vapply( \
     c("DESeq2", "AnnotationDbi", "org.Hs.eg.db", \
     "org.Mm.eg.db", "clusterProfiler", "recount3", "IRkernel", \
-    "tmod", "car", "BWStest"), \
+    "tmod", "car"), \
     requireNamespace, logical(1), quietly = TRUE)))' \
     && R --version
 

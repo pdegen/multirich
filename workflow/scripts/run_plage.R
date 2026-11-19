@@ -81,7 +81,7 @@ if (!interactive()) {
     args <- opt$args
 
     if (length(args) < 6 || length(args) > 7) {
-    stop("Usage: Rscript run_plage.R <norm_countfile> <gmtfile> <outfile> <convfile> <control_tag> <treat_tag> [--qval]")
+        stop("Usage: Rscript run_plage.R <norm_countfile> <gmtfile> <outfile> <convfile> <control_tag> <treat_tag> [--qval]")
     }
 
     norm_countfile <- args[1]

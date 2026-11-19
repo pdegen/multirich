@@ -37,7 +37,8 @@ def polarization_norm_std(bin_counts):
     Compute the normalized standard deviation from histogram counts.
     Histogram bins range [1, len(bin_counts)] with width 1.
     """
-    bin_edges = np.arange(1, len(bin_counts) + 2)
+    K = len(bin_counts)
+    bin_edges = np.arange(1, K + 2)
     counts = np.asarray(bin_counts, dtype=float)
     edges = np.asarray(bin_edges, dtype=float)
 
@@ -45,7 +46,11 @@ def polarization_norm_std(bin_counts):
     mean = np.average(centers, weights=counts)
     variance = np.average((centers - mean) ** 2, weights=counts)
 
-    max_std = (bin_edges[-2] - bin_edges[0]) / 2
+    n = np.sum(bin_counts)
+    max_std = (K - 1) / 2
+
+    if n % 2 == 1:
+        max_std *= np.sqrt(1 - 1 / n**2)
     return np.sqrt(variance) / max_std
 
 
