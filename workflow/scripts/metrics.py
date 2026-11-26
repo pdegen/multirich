@@ -108,3 +108,16 @@ def compute_pleiotropy(go_ontology: dict, genes: list[str]) -> dict[str, int]:
     counts = Counter(gene for gene_list in go_ontology.values() for gene in set(gene_list))
 
     return {gene: counts[gene] for gene in genes}
+
+
+def gini(x):
+    x = np.abs(np.asarray(x))
+    x = x[~np.isnan(x)]
+
+    if len(x) == 0 or np.sum(x) == 0:
+        return np.nan
+
+    x = np.sort(x)
+    n = len(x)
+
+    return (2 * np.sum(np.arange(1, n + 1) * x)) / (n * np.sum(x)) - (n + 1) / n

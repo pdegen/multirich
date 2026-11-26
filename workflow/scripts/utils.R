@@ -1,4 +1,4 @@
-read_gmt <- function(file, col_number_where_genes_start, drop_duplicates=TRUE) {
+read_gmt <- function(file, col_number_where_genes_start=3, drop_duplicates=TRUE) {
     lines <- readLines(file, warn = FALSE)
 
     sets <- lapply(strsplit(lines, "\t", fixed = TRUE), function(x) {

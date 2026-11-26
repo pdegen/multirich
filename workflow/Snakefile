@@ -20,6 +20,7 @@ from pathlib import Path
 # Settings
 # --------------------------------------------------
 
+SEED = config["seed"]
 METRICS = config["metrics"]
 METRICS_EXPANDED = METRICS + ["none"] # includes unranked methods
 LIBRARIES = config["libraries"]  # dict: libname -> path to gmt/tsv file
@@ -380,6 +381,7 @@ rule run_fgsea:
             )
     params:
         library=lambda wc: LIBRARIES[wc.libname],
+        seed=SEED,
     wildcard_constraints:
         metric="|".join(map(re.escape, METRICS)),
         libname="|".join(map(re.escape, LIBNAMES)),
@@ -394,38 +396,8 @@ rule run_fgsea:
             "{wildcards.metric}" \
             "{params.library}" \
             "{output.outfile}" \
+            --seed "{params.seed}"
         """
-
-# String runs with a fixed set of libraries
-# Retruns one df with all libraries; we will split manually into GO, KEGG
-# rule run_string:
-#     input:
-#         infile=DESEQ2_OUTFILE,
-#         gene_converter=GENE_CONVERTER,
-#     output:
-#         f"{SAVEPATH}/syn.string.{{metric}}.GO.{PROJECT_NAME}.csv" if ( "string" in TOOLS and "GO" libname=LIBNAMES ) else [],
-#         f"{SAVEPATH}/syn.string.{{metric}}.KEGG.{PROJECT_NAME}.csv" if ( "string" in TOOLS and "KEGG" libname=LIBNAMES ) else [],
-#     params:
-#         outfile_no_lib = lambda wildcards: Path(SAVEPATH, f"syn.string.{wildcards.metric}._PLACEHOLDER_.{PROJECT_NAME}.csv",
-#         string_api_key = config["string_api_key"],
-#         keytpye = KEYTYPE,
-#         organism = ORGANISM,
-#         fdr = FDR
-#     shell:
-#         """
-#         python scripts/run_string.py \
-#             {input.infile} \
-#             {params.string_api_key} \
-#             {params.keytype} \
-#             {params.organism} \
-#             {input.gene_converter} \
-#             {wildcards.metric} \
-#             {params.outfile_no_lib} \
-#             {params.fdr}
-#         """
-
-
-
 
 # --------------------------------------------------
 # Merge enrichment results

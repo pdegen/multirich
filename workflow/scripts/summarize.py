@@ -11,7 +11,7 @@ from itertools import chain
 
 sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
 from scripts.utils import load_config, gmt2dict
-from scripts.metrics import compute_pleiotropy, experiment_wise_robustness, polarization_norm_std
+from scripts.metrics import compute_pleiotropy, gini, experiment_wise_robustness, polarization_norm_std
 
 
 def main(savepath: str, fdr_deg: float, max_deg_frac: float = 0.2) -> None:
@@ -67,6 +67,7 @@ def main(savepath: str, fdr_deg: float, max_deg_frac: float = 0.2) -> None:
             "med disp final": disp["dispersion_final"].median(),
             "signal_concentration": dea["logFC"].abs().sort_values(ascending=False).iloc[: int(0.05 * len(dea))].sum()
             / dea["logFC"].abs().sum(),
+            "gini": gini(dea["logFC"].abs()),
             "db_coverage": len(db_coverage),
             "Robustness": experiment_wise_robustness(robs),
             "Polarization": polarization_norm_std(robs),

@@ -6,7 +6,8 @@ script_path <- normalizePath(
 script_dir <- dirname(script_path)
 source(file.path(script_dir, "utils.R"))
 
-run_fgsea <- function(deafile, metric, gmtfile, outfile, gsSizeLim=c(10,500)) {
+run_fgsea <- function(deafile, metric, gmtfile, outfile, gsSizeLim=c(10,500), seed=42) {
+    set.seed(seed)
     gs <- read_gmt(gmtfile)
     dea <- read.csv(deafile, row.names=1)
     futile.logger::flog.info(paste("Removing", sum(duplicated(dea$SYMBOL)), "duplicate genes"), name=logname)
@@ -35,7 +36,11 @@ if (!interactive()) {
     make_option(c("-u", "--maxsize"),
                 type = "numeric",
                 default = 500,
-                help = "Optional max gene set size. [default: %default]")
+                help = "Optional max gene set size. [default: %default]"),
+    make_option(c("-s", "--seed"),
+                type = "numeric",
+                default = 42,
+                help = "Optional seed. [default: %default]")
     )
 
     opt <- parse_args(OptionParser(option_list = option_list),
@@ -53,9 +58,10 @@ if (!interactive()) {
     outfile     <- args[4]
     minsize     <- opt$options$minsize
     maxsize     <- opt$options$maxsize
+    seed        <- opt$options$seed
 
     logname <- substr(tools::file_path_sans_ext(basename(outfile)), 5, nchar(tools::file_path_sans_ext(basename(outfile))))
     setup_logger(savepath = dirname(outfile), name=logname)
 
-    run_fgsea(deafile, metric, gmtfile, outfile, gsSizeLim=c(minsize, maxsize))
+    run_fgsea(deafile, metric, gmtfile, outfile, gsSizeLim=c(minsize, maxsize), seed=seed)
 }
