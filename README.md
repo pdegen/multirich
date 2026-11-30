@@ -53,3 +53,5 @@ And the following folders:
 ## More figures
 
 Figures summarizing results from multiple datasets can be created using `workflow/explore_results.ipynb`.
+
+The power curve shown in the Appendix of the Stage 1 manuscript was generated using `ǹotebooks/power.ipynb`

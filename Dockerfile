@@ -60,9 +60,14 @@ RUN R -q -e 'stopifnot(all(vapply( \
 WORKDIR /work
 
 # Save exact package versions
-RUN R -q -e 'write.csv( \
-    as.data.frame(installed.packages()[, c("Package", "Version")]), \
-    "R-package-versions.csv", row.names = FALSE)' && \
-    uv pip freeze > py-package-versions.txt
+RUN R -q -e '
+    cat("=== R Session Info ===\n");
+    print(sessionInfo());
+    cat("\n=== Installed Packages ===\n");
+    print(installed.packages()[, c("Package", "Version")])
+    ' > R-session-info.txt && \
+    uv pip freeze > requirements.txt
 
 CMD ["bash"]
+
+
