@@ -1,6 +1,6 @@
 # Large-scale assessment of the robustness of enrichment analysis pipelines
 
-This is a **preliminary repository**, made available for stage 1 review of our manuscript "Large-scale assessment of the robustness of enrichment analysis pipelines".
+This is a **preliminary repository**, made available for stage 1 review of our manuscript "Large-scale assessment of the robustness of enrichment analysis pipelines". License and DOI will be added for the Stage 2 manuscript.
 
 To cite our work, use the following BibTeX reference:
 
@@ -16,7 +16,7 @@ To cite our work, use the following BibTeX reference:
 
 ## Setting up the environment
 
-Please use the provided Dockerfile to build the environment. From the project directory, run:
+Please make sure you have [Docker](https://www.docker.com/) installed and use the provided Dockerfile to build the environment. From the project directory, run:
 
 ```{bash}
 docker build -t multirich .
