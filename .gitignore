@@ -134,11 +134,13 @@ cython_debug/
 .snakemake/
 
 # Ignore resources, results, config
-results
+results/*
+!results/.gitkeep
 config
 
-!resources/
-resources/*
+/resources/*
+!/resources/.gitkeep
+
 
 *go-basic.obo
 
