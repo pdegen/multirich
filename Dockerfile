@@ -46,7 +46,7 @@ RUN R -q -e 'BiocManager::install(c( \
     "GoSemSim" \
     ), ask = FALSE, update = FALSE)' && \
     R -e "install.packages('pak')" && \
-    R -e "pak::pak(c('IRkernel', 'optparse', 'ordinal', 'irr', 'car', 'tmod'))" && \
+    R -e "pak::pak(c('IRkernel', 'optparse', 'ordinal', 'irr', 'car', 'tmod', 'pwr'))" && \
     R -e "IRkernel::installspec(user = FALSE)"
 
 # Verify R packages are available
